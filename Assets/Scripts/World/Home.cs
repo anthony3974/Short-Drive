@@ -10,7 +10,13 @@ namespace ShortDrive
     /// </summary>
     public class Home : MonoBehaviour
     {
-        public const float Depth = 6.8f, Width = 12.9f;
+        public const float Depth = 6.8f;
+        /// <summary>
+        /// The plan's Y at each end of the house. The garage was widened past where the plan first started, so it begins
+        /// below zero.
+        /// </summary>
+        public const float NorthEnd = -1.8f, SouthEnd = 12.9f;
+        public const float Width = SouthEnd - NorthEnd, Middle = (NorthEnd + SouthEnd) * 0.5f;
         /// <summary>How far the floors indoors stand above the ground. The garage floor is at ground level.</summary>
         public const float FloorHeight = 0.12f;
         public const float CeilingHeight = FloorHeight + 2.7f;
@@ -25,7 +31,7 @@ namespace ShortDrive
 
         /// <summary>A place in the plan, in the house's own space.</summary>
         public static Vector3 Local(float x, float y, float up = 0f) =>
-            new(x - Depth * 0.5f, up, Width * 0.5f - y);
+            new(x - Depth * 0.5f, up, Middle - y);
 
         /// <summary>A place in the plan, in the scene.</summary>
         public Vector3 Point(float x, float y, float up = 0f) => transform.TransformPoint(Local(x, y, up));
@@ -34,13 +40,13 @@ namespace ShortDrive
         public Vector3 Plan(Vector3 scene)
         {
             var local = transform.InverseTransformPoint(scene);
-            return new Vector3(local.x + Depth * 0.5f, Width * 0.5f - local.z, local.y);
+            return new Vector3(local.x + Depth * 0.5f, Middle - local.z, local.y);
         }
 
         public bool Contains(Vector3 scene)
         {
             var at = Plan(scene);
-            return at.x > 0f && at.x < Depth && at.y > 0f && at.y < Width;
+            return at.x > 0f && at.x < Depth && at.y > NorthEnd && at.y < SouthEnd;
         }
 
         /// <summary>Where the player starts, on the living room floor, and the way they face: at the garage.</summary>
@@ -55,7 +61,7 @@ namespace ShortDrive
         }
 
         /// <summary>Where the car waits in the garage, its nose toward the road.</summary>
-        public Vector3 CarPosition => Point(3.4f, 2.2f, 0.15f);
+        public Vector3 CarPosition => Point(3.4f, 1.7f, 0.15f);
         public Quaternion CarRotation => transform.rotation * Quaternion.Euler(0f, -90f, 0f);
 
         /// <summary>

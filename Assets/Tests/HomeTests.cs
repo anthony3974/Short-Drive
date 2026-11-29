@@ -96,7 +96,7 @@ namespace ShortDrive.Tests
             Assert.That(Feet.y, Is.InRange(5f, 9.1f));
             Assert.That(Feet.z, Is.EqualTo(Home.FloorHeight).Within(0.08f), "Should stand on the floor.");
             Assert.That(car.Parked && car.Frozen, "The waiting car should be held still.");
-            Assert.That(Vector2.Distance(CarAt, new Vector2(3.4f, 2.2f)), Is.LessThan(0.3f), "The car is in the garage.");
+            Assert.That(Vector2.Distance(CarAt, new Vector2(3.4f, 1.7f)), Is.LessThan(0.3f), "The car is in the garage.");
             Assert.That(car.transform.up.y, Is.GreaterThan(0.99f));
             Assert.That(Vector3.Angle(car.transform.forward, -home.transform.right), Is.LessThan(2f),
                 "The car should face the road.");
@@ -163,6 +163,22 @@ namespace ShortDrive.Tests
         }
 
         [UnityTest]
+        public IEnumerator WalksRoundTheCarToTheShelves()
+        {
+            yield return Load();
+            home.garageSideDoor.Open();
+            yield return Seconds(1f);
+            yield return Put(4.95f, 5.7f);
+            foreach (var (x, y) in new[] { (4.95f, 3.5f), (6.15f, 3.2f), (6.15f, -0.2f), (3.4f, -0.5f) })
+            {
+                yield return Walk(x, y);
+                AssertAt(x, y, "Should get round the back of the car.");
+            }
+            yield return Walk(3.4f, -1.5f, 1.5f);
+            Assert.That(Feet.y, Is.GreaterThan(-1.05f + Walker.BodyRadius - 0.1f), "The shelves are solid.");
+        }
+
+        [UnityTest]
         public IEnumerator GarageDoorStopsTheCarAndWaitsForIt()
         {
             yield return Load();
@@ -173,7 +189,7 @@ namespace ShortDrive.Tests
 
             home.garageDoor.Open();
             yield return Seconds(2.2f);
-            car.Place(home.Point(0.3f, 2.2f, 0.1f), home.CarRotation);
+            car.Place(home.Point(0.3f, 1.7f, 0.1f), home.CarRotation);
             car.SetDrivingInput(0f, 0f, true);
             yield return Seconds(1f);
             Assert.That(home.garageDoor.Toggle(), Is.False, "It mustn't shut on the car.");
@@ -193,7 +209,7 @@ namespace ShortDrive.Tests
             walker.GetIn();
             yield return Seconds(0.5f);
             Assert.That(walker.TryGetOut());
-            Assert.That(Feet.y, Is.InRange(3.1f, 4.4f), "Out of the driver's side, still in the garage.");
+            Assert.That(Feet.y, Is.InRange(2.6f, 3.9f), "Out of the driver's side, still in the garage.");
 
             // Parked against the living room wall, the driver's side would be through it.
             walker.GetIn();
@@ -212,11 +228,11 @@ namespace ShortDrive.Tests
             yield return Walk(4.95f, 5.7f);
             yield return Use(home.garageSideDoor);
             Shot("home-to-garage");
-            yield return Walk(4.95f, 3.9f);
-            yield return Walk(2.4f, 4.0f);
-            AssertAt(2.4f, 4.0f, "Should walk along the car.");
-            yield return Use(home.garageDoor, home.Point(0.1f, 3.6f, 1.2f));
-            yield return Walk(3.7f, 3.9f);
+            yield return Walk(4.95f, 3.5f);
+            yield return Walk(2.4f, 3.6f);
+            AssertAt(2.4f, 3.6f, "Should walk along the car.");
+            yield return Use(home.garageDoor, home.Point(0.1f, 3.0f, 1.2f));
+            yield return Walk(3.7f, 3.4f);
             yield return Use(parts.driverDoor);
             var spot = home.Plan(walker.exitPoint.position);
             yield return Walk(spot.x, spot.y);
@@ -239,7 +255,7 @@ namespace ShortDrive.Tests
                 }
             }
             Assert.That(CarAt.x, Is.LessThanOrEqualTo(-6f), "Should drive straight out of the garage.");
-            Assert.That(CarAt.y, Is.EqualTo(2.2f).Within(0.4f));
+            Assert.That(CarAt.y, Is.EqualTo(1.7f).Within(0.4f));
             yield return null;
             Assert.That(home.Contains(Camera.main.transform.position), Is.False,
                 "The chase camera should follow the car out.");
@@ -277,7 +293,7 @@ namespace ShortDrive.Tests
             Assert.That(home, Is.Not.EqualTo(old));
             Assert.That(old == null, "The old house should be gone.");
             Assert.That(Object.FindObjectsByType<Home>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
-            Assert.That(Vector2.Distance(CarAt, new Vector2(3.4f, 2.2f)), Is.LessThan(0.3f));
+            Assert.That(Vector2.Distance(CarAt, new Vector2(3.4f, 1.7f)), Is.LessThan(0.3f));
             Assert.That(car.Frozen);
             Assert.That(Feet.z, Is.EqualTo(Home.FloorHeight).Within(0.08f), "Still standing on the floor.");
         }
@@ -314,28 +330,31 @@ namespace ShortDrive.Tests
 
             yield return Eyes("view-start", new Vector2(2.55f, 7.75f), new Vector3(4.95f, 4.6f, 1.2f));
 
-            yield return From("outside-front", new Vector3(-11f, 12.5f, 3.2f), new Vector3(2f, 5.6f, 1f));
-            yield return From("outside-road", new Vector3(-14f, -3f, 2.2f), new Vector3(2f, 5f, 1.2f));
-            yield return From("outside-back", new Vector3(15f, 17f, 5f), new Vector3(3f, 6.5f, 0.8f));
+            yield return From("outside-front", new Vector3(-13f, 12.5f, 3.2f), new Vector3(2f, 4.6f, 1.4f));
+            yield return From("outside-road", new Vector3(-16f, -5f, 2.2f), new Vector3(2f, 4f, 1.6f));
+            yield return From("outside-back", new Vector3(15f, 18f, 5f), new Vector3(3f, 5.5f, 1.2f));
+            yield return From("outside-end", new Vector3(-3.5f, -13f, 2.6f), new Vector3(2.5f, 0f, 1.8f));
+            yield return From("driveway", new Vector3(-19f, 11f, 11f), new Vector3(-3f, 3f, 0f), 50f);
             home.garageDoor.Open();
             home.frontDoor.Open();
             yield return Seconds(2.2f);
-            yield return From("outside-open", new Vector3(-9.5f, -1.5f, 1.9f), new Vector3(2f, 4f, 1f));
+            yield return From("outside-open", new Vector3(-10f, -2.5f, 1.9f), new Vector3(2f, 2.5f, 1.2f));
 
             foreach (var door in home.Doors) door.Open();
             yield return Seconds(2.2f);
             var roof = home.GetComponentsInChildren<Renderer>().Where(r => r.name.StartsWith("Roof")).ToList();
             roof.ForEach(r => r.enabled = false);
-            yield return From("plan", new Vector3(2.6f, 6.45f, 15.5f), new Vector3(2.6f, 6.45f, 0f), 48f,
+            yield return From("plan", new Vector3(0.2f, 5f, 19f), new Vector3(0.2f, 5f, 0f), 48f,
                 home.transform.right);
-            yield return From("cutaway", new Vector3(-6.5f, 11.5f, 9.5f), new Vector3(3.4f, 6f, 0f), 50f);
+            yield return From("cutaway", new Vector3(-7.5f, 12f, 11f), new Vector3(3.4f, 5f, 0f), 50f);
             roof.ForEach(r => r.enabled = true);
 
             yield return Eyes("room-living", new Vector2(5.6f, 9f), new Vector3(1.2f, 5.6f, 0.6f));
             yield return Eyes("room-kitchen", new Vector2(1.6f, 8.6f), new Vector3(6.2f, 6f, 0.9f));
             yield return Eyes("room-bedroom", new Vector2(2.75f, 9.95f), new Vector3(5.8f, 11.9f, 0.5f));
             yield return Eyes("room-bathroom", new Vector2(1.85f, 10.2f), new Vector3(0.7f, 11.5f, 0.5f));
-            yield return Eyes("room-garage", new Vector2(5.8f, 4.1f), new Vector3(1.5f, 2.2f, 0.7f));
+            yield return Eyes("room-garage", new Vector2(5.9f, 4.0f), new Vector3(1.5f, 0.6f, 0.7f));
+            yield return Eyes("room-shelves", new Vector2(0.7f, 1.0f), new Vector3(4.5f, -1.4f, 0.9f));
 
             foreach (var door in home.Doors) door.Close();
             yield return Seconds(2.2f);

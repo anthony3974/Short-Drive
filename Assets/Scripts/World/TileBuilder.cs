@@ -164,9 +164,9 @@ namespace ShortDrive
                 var b = shape.BuildingNear(wz);
                 double dx = wx - b.X, dz = wz - b.Z;
                 if (dx * dx + dz * dz < WorldShape.PadRadius * WorldShape.PadRadius) return false;
-                // Nothing grows on the driveway, from the road to the home's garage.
-                if (b.Index == 0 && dx < 0.0 && dz > Home.Width * 0.5 - HomeBuilder.DrivewayEndY - 1.0 &&
-                    dz < Home.Width * 0.5 - HomeBuilder.DrivewayStartY + 1.0) return false;
+                // Nothing grows on the home's driveway.
+                if (b.Index == 0 && HomeBuilder.NearDriveway((float)dx + Home.Depth * 0.5f, Home.Middle - (float)dz, 1f))
+                    return false;
                 at.y = shape.Height(wx, wz);
                 return true;
             }

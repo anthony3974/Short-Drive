@@ -5,23 +5,34 @@ using UnityEngine.Rendering;
 namespace ShortDrive
 {
     /// <summary>
-    /// Makes the house from the floor plan in Docs/starter-house.svg: walls with real windows and doorways, a flat roof,
-    /// doors that open, a garage, a driveway and simple furniture. Everything is boxes, gathered into one mesh per
+    /// Makes the house from the floor plan in Docs/starter-house.svg: walls with real windows and doorways, a gable roof,
+    /// doors that open, a garage with shelving, a driveway and simple furniture. Everything is boxes, gathered into one mesh per
     /// material to keep it cheap on a phone.
     /// </summary>
     public static class HomeBuilder
     {
-        const float Depth = Home.Depth, Width = Home.Width, Floor = Home.FloorHeight, Top = Home.CeilingHeight;
+        const float Depth = Home.Depth, Floor = Home.FloorHeight, Top = Home.CeilingHeight;
+        const float North = Home.NorthEnd, South = Home.SouthEnd;
         const float Outer = 0.2f;
         const float DoorHead = Floor + 2.1f, GarageHead = 2.4f;
-        // Thick, because a phone's shadows are coarse: under a thinner roof the sun shows along the tops of the walls.
-        const float RoofThickness = 0.45f, Overhang = 0.35f;
+        // The roof's ridge runs along the road, so it slopes down to the front and the back.
+        const float RoofSlope = 0.49f, Overhang = 0.45f, GableOverhang = 0.35f;
+        // A phone's shadows are coarse: unless the roof and ceiling are thick, and the roof stands a little above the
+        // ceiling where it comes down to the walls, the sun shows along the walls' tops.
+        const float CeilingThickness = 0.45f, RoofThickness = 0.3f, RoofLift = 0.15f;
         const float PaveLift = 0.025f;
         // Shadows are pulled in a little from every edge, so where things only touch, sunlight leaks between them.
         // Walls therefore run on into the roof, the ground and each other.
         const float Lap = 0.1f;
 
-        public const float DrivewayStartY = 0.5f, DrivewayEndY = 3.9f;      // also the garage door's opening
+        const float GarageDoorFrom = 0f, GarageDoorTo = 3.4f;
+        // The driveway is a T: a wide apron across the front of the garage, and a narrower run down to the road.
+        const float ApronDepth = 5f, ApronWidth = 9f, RunWidth = 4f;
+        const float DrivewayMiddle = (GarageDoorFrom + GarageDoorTo) * 0.5f;
+
+        /// <summary>Whether a place in front of the house is on the driveway, or within a margin of it.</summary>
+        public static bool NearDriveway(float x, float y, float margin) => x < 0f &&
+            Mathf.Abs(y - DrivewayMiddle) < (x > -ApronDepth - margin ? ApronWidth : RunWidth) * 0.5f + margin;
 
         // A hole through a wall: from and to along the wall, bottom and top.
         readonly struct Opening
@@ -58,6 +69,7 @@ namespace ShortDrive
             Floors(house, m);
             Roof(roof, m);
             Furniture(house, m);
+            Shelving(house, m);
             Driveway(house, m, shape, building);
             house.Finish();
             roof.Finish();
@@ -80,19 +92,19 @@ namespace ShortDrive
         static void Walls(Boxes b, TileBuilder.Materials m)
         {
             // Front and back run the whole width; the ends fit between them.
-            WallAlongY(b, m, 0f, Outer, 0f, Width,
-                Opening.Garage(DrivewayStartY, DrivewayEndY), Opening.Window(5.4f, 7.0f), Opening.Door(7.8f, 8.8f),
+            WallAlongY(b, m, 0f, Outer, North, South,
+                Opening.Garage(GarageDoorFrom, GarageDoorTo), Opening.Window(5.4f, 7.0f), Opening.Door(7.8f, 8.8f),
                 Opening.Window(10.7f, 11.4f, 1.4f, 2.0f));
-            WallAlongY(b, m, Depth - Outer, Depth, 0f, Width,
+            WallAlongY(b, m, Depth - Outer, Depth, North, South,
                 Opening.Window(5.7f, 6.7f, 1.15f), Opening.Window(7.5f, 8.9f), Opening.Window(10.4f, 11.9f));
             const float west = Outer - Lap, east = Depth - Outer + Lap;
-            WallAlongX(b, m, 0f, Outer, west, east);
-            WallAlongX(b, m, Width - Outer, Width, west, east, Opening.Window(3.7f, 5.1f));
+            WallAlongX(b, m, North, North + Outer, west, east);
+            WallAlongX(b, m, South - Outer, South, west, east, Opening.Window(3.7f, 5.1f));
 
             // Inside: garage and living room, living room and the back rooms, bathroom and bedroom.
             WallAlongX(b, m, Home.GarageEnd, 4.75f, west, east, Opening.Door(4.5f, 5.4f));
             WallAlongX(b, m, 9.35f, 9.5f, west, east, Opening.Door(0.85f, 1.65f), Opening.Door(2.7f, 3.6f));
-            WallAlongY(b, m, 2.2f, 2.35f, 9.5f - Lap, Width - Outer + Lap);
+            WallAlongY(b, m, 2.2f, 2.35f, 9.5f - Lap, South - Outer + Lap);
         }
 
         // A wall running along the plan's Y, between x0 and x1. Openings are in order.
@@ -109,7 +121,7 @@ namespace ShortDrive
             {
                 if (c - a < 0.001f || top - bottom < 0.001f) return;
                 if (bottom <= 0f) bottom = -Lap;
-                if (top >= Top) top = Top + Lap;
+                if (top >= Top) top = Top + RoofLift + Lap;
                 var (x0, x1, y0, y1) = alongY ? (near, far, a, c) : (a, c, near, far);
                 b.Box(x0, x1, y0, y1, bottom, top, normal => WallFace(m, normal, x0, x1, y0, y1), true);
             }
@@ -131,7 +143,7 @@ namespace ShortDrive
         {
             // In the house's space +X is the plan's +X, and +Z is the plan's -Y.
             bool outside = (normal.x < -0.5f && x0 <= 0.001f) || (normal.x > 0.5f && x1 >= Depth - 0.001f) ||
-                           (normal.z > 0.5f && y0 <= 0.001f) || (normal.z < -0.5f && y1 >= Width - 0.001f);
+                           (normal.z > 0.5f && y0 <= North + 0.001f) || (normal.z < -0.5f && y1 >= South - 0.001f);
             if (outside) return m.wall;
             return Mathf.Abs(normal.x) > 0.5f ? m.plaster : m.plasterShade;
         }
@@ -163,29 +175,58 @@ namespace ShortDrive
                 b.Box(x0, x1, y0, y1, 0f, Floor, _ => material, true);
 
             Slab(Outer, Depth - Outer, 4.75f, 9.35f, m.floor);
-            Slab(2.35f, Depth - Outer, 9.5f, Width - Outer, m.floor);
-            Slab(Outer, 2.2f, 9.5f, Width - Outer, m.tile);
+            Slab(2.35f, Depth - Outer, 9.5f, South - Outer, m.floor);
+            Slab(Outer, 2.2f, 9.5f, South - Outer, m.tile);
             // In the doorways.
             Slab(0f, Outer, 7.8f, 8.8f, m.floor);
             Slab(4.5f, 5.4f, Home.GarageEnd, 4.75f, m.floor);
             Slab(0.85f, 1.65f, 9.35f, 9.5f, m.floor);
             Slab(2.7f, 3.6f, 9.35f, 9.5f, m.floor);
             // The garage's is just a skin over the ground, so the car rolls straight out.
-            b.Flat(0f, Depth - Outer, DrivewayStartY, DrivewayEndY, PaveLift, m.concrete);
-            b.Flat(Outer, Depth - Outer, Outer, DrivewayStartY, PaveLift, m.concrete);
-            b.Flat(Outer, Depth - Outer, DrivewayEndY, Home.GarageEnd, PaveLift, m.concrete);
+            b.Flat(0f, Outer, GarageDoorFrom, GarageDoorTo, PaveLift, m.concrete);
+            b.Flat(Outer, Depth - Outer, North + Outer, Home.GarageEnd, PaveLift, m.concrete);
             // The front step.
             b.Box(-0.8f, 0f, 7.55f, 9.05f, 0f, Floor * 0.5f, _ => m.concrete, true);
         }
 
-        static void Roof(Boxes b, TileBuilder.Materials m) => b.Box(-Overhang, Depth + Overhang, -Overhang,
-            Width + Overhang, Top, Top + RoofThickness, normal => normal.y < -0.5f ? m.ceiling : m.roof, true);
+        // Two slopes meeting at a ridge, triangles of wall under them at each end, and a flat ceiling indoors.
+        static void Roof(Boxes b, TileBuilder.Materials m)
+        {
+            const float ridge = Depth * 0.5f;
+            // The underside rests on the front and back walls and hangs a little lower at the eaves.
+            float Under(float x) => Top + RoofLift + RoofSlope * Mathf.Min(x, Depth - x);
+
+            Material Tiles(Vector3 normal) => normal.y < -0.5f ? m.trim : m.roof;
+            foreach (float eave in new[] { -Overhang, Depth + Overhang })
+                b.Prism(new Vector2[]
+                {
+                    new(eave, Under(eave)), new(ridge, Under(ridge)), new(ridge, Under(ridge) + RoofThickness),
+                    new(eave, Under(eave) + RoofThickness),
+                }, North - GableOverhang, South + GableOverhang, Tiles);
+
+            // How high the end walls and the ceiling reach at the front and back, tucked up inside the roof.
+            const float tuck = RoofThickness * 0.5f, side = Top + RoofLift + tuck;
+            var gable = new Vector2[]
+            {
+                new(0f, Top), new(Depth, Top), new(Depth, side), new(ridge, Under(ridge) + tuck), new(0f, side),
+            };
+            b.Prism(gable, North, North + Outer, normal => normal.z > 0.5f ? m.wall : m.plasterShade);
+            b.Prism(gable, South - Outer, South, normal => normal.z < -0.5f ? m.wall : m.plasterShade);
+
+            // Kept just inside the walls, and cut away where the roof comes down to meet them.
+            const float inset = 0.01f, full = (CeilingThickness - RoofLift - tuck) / RoofSlope;
+            b.Prism(new Vector2[]
+                {
+                    new(inset, Top), new(Depth - inset, Top), new(Depth - inset, side),
+                    new(Depth - full, Top + CeilingThickness), new(full, Top + CeilingThickness), new(inset, side),
+                }, North + inset, South - inset, normal => normal.y < -0.5f ? m.ceiling : m.plaster);
+            b.Solid(0f, Depth, North, South, Top, Top + CeilingThickness);
+        }
 
         // From the front of the house to the road's edge, following the ground.
         static void Driveway(Boxes b, TileBuilder.Materials m, WorldShape shape, WorldShape.Building building)
         {
             float edge = (float)(shape.RoadX(building.Z) - building.X) + shape.HalfRoad + Depth * 0.5f;
-            int steps = Mathf.Max(1, Mathf.CeilToInt(-edge));
             float ground = shape.RoadHeight(building.Z);
             Vector3 At(float x, float y)
             {
@@ -194,12 +235,37 @@ namespace ShortDrive
                 return local;
             }
 
-            for (int i = 0; i < steps; i++)
+            // A stretch of one width, in squares of a metre or so.
+            void Paving(float from, float to, float width)
             {
-                float x0 = Mathf.Lerp(edge, 0f, (float)i / steps), x1 = Mathf.Lerp(edge, 0f, (i + 1f) / steps);
-                b.Quad(At(x0, DrivewayEndY), At(x0, DrivewayStartY), At(x1, DrivewayStartY), At(x1, DrivewayEndY),
-                    m.concrete);
+                int along = Mathf.Max(1, Mathf.CeilToInt(to - from)), across = Mathf.CeilToInt(width);
+                float side = DrivewayMiddle - width * 0.5f;
+                for (int i = 0; i < along; i++)
+                for (int j = 0; j < across; j++)
+                {
+                    float x0 = Mathf.Lerp(from, to, (float)i / along), x1 = Mathf.Lerp(from, to, (i + 1f) / along);
+                    float y0 = side + width * j / across, y1 = side + width * (j + 1) / across;
+                    b.Quad(At(x0, y1), At(x0, y0), At(x1, y0), At(x1, y1), m.concrete);
+                }
             }
+
+            Paving(-ApronDepth, 0f, ApronWidth);
+            Paving(edge, -ApronDepth, RunWidth);
+        }
+
+        // Open shelves along the garage's end wall: steel posts and four wooden boards.
+        static void Shelving(Boxes b, TileBuilder.Materials m)
+        {
+            const float back = North + Outer, front = back + 0.55f, from = 0.45f, to = 6.35f, post = 0.05f;
+            const int bays = 4;
+            for (int i = 0; i <= bays; i++)
+            {
+                float x = Mathf.Lerp(from, to - post, (float)i / bays);
+                foreach (float y in new[] { back + 0.01f, front - post })
+                    b.Box(x, x + post, y, y + post, 0f, 2.1f, _ => m.steel, true);
+            }
+            foreach (float height in new[] { 0.3f, 0.85f, 1.4f, 1.95f })
+                b.Box(from, to, back, front, height, height + 0.04f, _ => m.wood, true);
         }
 
         // ---------------------------------------------------------------- furniture
@@ -322,8 +388,8 @@ namespace ShortDrive
 
         static HouseDoor GarageDoor(Transform root, TileBuilder.Materials m)
         {
-            const float thick = 0.06f, middle = (DrivewayStartY + DrivewayEndY) * 0.5f;
-            const float wide = DrivewayEndY - DrivewayStartY;
+            const float thick = 0.06f, middle = DrivewayMiddle;
+            const float wide = GarageDoorTo - GarageDoorFrom;
             const int slats = 8;
             var door = new GameObject("Garage Door");
             door.transform.SetParent(root, false);
@@ -404,7 +470,46 @@ namespace ShortDrive
                     Quad(middle - a - u, middle - a + u, middle + a + u, middle + a - u, face(normal), normal);
                 }
 
-                if (!solid) return;
+                if (solid) Collide(box);
+            }
+
+            /// <summary>A collider given in the plan, with nothing to see.</summary>
+            public void Solid(float x0, float x1, float y0, float y1, float bottom, float top)
+            {
+                var bounds = new Bounds(Home.Local(x0, y0, bottom), Vector3.zero);
+                bounds.Encapsulate(Home.Local(x1, y1, top));
+                Collide(bounds);
+            }
+
+            /// <summary>
+            /// A shape with the same outline from <paramref name="y0"/> to <paramref name="y1"/> in the plan. The outline
+            /// goes round a convex shape, as plan X and height.
+            /// </summary>
+            public void Prism(Vector2[] outline, float y0, float y1, System.Func<Vector3, Material> face)
+            {
+                Vector3 At(int i, float y) => Home.Local(outline[i].x, y, outline[i].y);
+                var centre = Vector3.zero;
+                for (int i = 0; i < outline.Length; i++) centre += (At(i, y0) + At(i, y1)) / (2f * outline.Length);
+
+                for (int i = 0; i < outline.Length; i++)
+                {
+                    int j = (i + 1) % outline.Length;
+                    Vector3 a = At(i, y0), c = At(j, y1);
+                    var normal = Vector3.Cross(At(j, y0) - a, At(i, y1) - a).normalized;
+                    if (Vector3.Dot(normal, (a + c) * 0.5f - centre) < 0f) normal = -normal;
+                    Sheet(new[] { a, At(j, y0), c, At(i, y1) }, face(normal), normal);
+                }
+                foreach (float y in new[] { y0, y1 })
+                {
+                    var normal = (y == y0) == (y0 < y1) ? Vector3.forward : Vector3.back;
+                    var end = new Vector3[outline.Length];
+                    for (int i = 0; i < end.Length; i++) end[i] = At(i, y);
+                    Sheet(end, face(normal), normal);
+                }
+            }
+
+            void Collide(Bounds box)
+            {
                 if (solids == null)
                 {
                     solids = new GameObject(name + " colliders");
@@ -416,16 +521,23 @@ namespace ShortDrive
             }
 
             // Corners go round the face; it's wound to face along the normal (up, if none is given).
-            public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Material material, Vector3 normal = default)
+            public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Material material, Vector3 normal = default) =>
+                Sheet(new[] { a, b, c, d }, material, normal == default ? Vector3.up : normal);
+
+            // A flat convex face, as a fan of triangles from its first corner.
+            void Sheet(Vector3[] corners, Material material, Vector3 normal)
             {
-                if (normal == default) normal = Vector3.up;
                 if (!surfaces.TryGetValue(material, out var surface)) surfaces[material] = surface = new Surface();
                 int v = surface.Vertices.Count;
-                surface.Vertices.AddRange(new[] { a, b, c, d });
-                bool flip = Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0f;
-                surface.Triangles.AddRange(flip
-                    ? new[] { v, v + 2, v + 1, v, v + 3, v + 2 }
-                    : new[] { v, v + 1, v + 2, v, v + 2, v + 3 });
+                surface.Vertices.AddRange(corners);
+                for (int i = 1; i + 1 < corners.Length; i++)
+                {
+                    bool flip = Vector3.Dot(Vector3.Cross(corners[i] - corners[0], corners[i + 1] - corners[0]),
+                        normal) < 0f;
+                    surface.Triangles.Add(v);
+                    surface.Triangles.Add(v + (flip ? i + 1 : i));
+                    surface.Triangles.Add(v + (flip ? i : i + 1));
+                }
             }
 
             public void Finish()
