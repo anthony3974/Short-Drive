@@ -4,13 +4,13 @@ A first-person driving game in the spirit of The Long Drive, for PC and phone, o
 
 The loop: start at home, get in the car, drive, run low on fuel, stop at a building to find more, drive on.
 
-## Built, not yet tried by hand
+## Built
 - Endless desert road with hills, rocks, cacti, scrub and plain box buildings (the first one is "home").
 - The car, with keyboard, gamepad and touch controls, and chase and driver's views.
 
 ## Steps, in order
-1. **Set up the Unity project.** The project, scene, tests and Android build exist. Left: add it to Unity Hub and open it.
-2. **Playtest** by hand, on PC and phone.
+1. ✅ **Set up the Unity project.** The project, scene, tests and Android build exist, and it is open from Unity Hub.
+2. ✅ **Playtest** by hand. The first playtest was good, and so was the driving.
 3. **Get the feel** right: the car's power, steering and brakes, and the camera.
 4. **Terrain and road.** Noise terrain with some hills, and a randomly generated winding road like The Long Drive's.
    It always heads forward, with no full sideways turns. Tune `Assets/World/WorldSettings.asset` first.
