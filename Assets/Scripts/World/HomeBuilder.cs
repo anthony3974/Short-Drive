@@ -27,13 +27,13 @@ namespace ShortDrive
 
         // The garage has no door, only this way in.
         const float GarageWayFrom = 0f, GarageWayTo = 3.4f;
-        // The driveway is a T: a wide apron across the front of the garage, and a narrower run down to the road.
-        const float ApronDepth = 5f, ApronWidth = 9f, RunWidth = 4f;
+        // The driveway runs from the garage down to the road, centred on the way in and wider than it.
+        const float DrivewayWidth = 7.5f;
         const float DrivewayMiddle = (GarageWayFrom + GarageWayTo) * 0.5f;
 
         /// <summary>Whether a place in front of the house is on the driveway, or within a margin of it.</summary>
-        public static bool NearDriveway(float x, float y, float margin) => x < 0f &&
-            Mathf.Abs(y - DrivewayMiddle) < (x > -ApronDepth - margin ? ApronWidth : RunWidth) * 0.5f + margin;
+        public static bool NearDriveway(float x, float y, float margin) =>
+            x < 0f && Mathf.Abs(y - DrivewayMiddle) < DrivewayWidth * 0.5f + margin;
 
         // A hole through a wall: from and to along the wall, bottom and top.
         readonly struct Opening
@@ -235,22 +235,16 @@ namespace ShortDrive
                 return local;
             }
 
-            // A stretch of one width, in squares of a metre or so.
-            void Paving(float from, float to, float width)
+            // In squares of a metre or so, to follow the ground.
+            int along = Mathf.Max(1, Mathf.CeilToInt(-edge)), across = Mathf.CeilToInt(DrivewayWidth);
+            float side = DrivewayMiddle - DrivewayWidth * 0.5f;
+            for (int i = 0; i < along; i++)
+            for (int j = 0; j < across; j++)
             {
-                int along = Mathf.Max(1, Mathf.CeilToInt(to - from)), across = Mathf.CeilToInt(width);
-                float side = DrivewayMiddle - width * 0.5f;
-                for (int i = 0; i < along; i++)
-                for (int j = 0; j < across; j++)
-                {
-                    float x0 = Mathf.Lerp(from, to, (float)i / along), x1 = Mathf.Lerp(from, to, (i + 1f) / along);
-                    float y0 = side + width * j / across, y1 = side + width * (j + 1) / across;
-                    b.Quad(At(x0, y1), At(x0, y0), At(x1, y0), At(x1, y1), m.concrete);
-                }
+                float x0 = Mathf.Lerp(edge, 0f, (float)i / along), x1 = Mathf.Lerp(edge, 0f, (i + 1f) / along);
+                float y0 = side + DrivewayWidth * j / across, y1 = side + DrivewayWidth * (j + 1) / across;
+                b.Quad(At(x0, y1), At(x0, y0), At(x1, y0), At(x1, y1), m.concrete);
             }
-
-            Paving(-ApronDepth, 0f, ApronWidth);
-            Paving(edge, -ApronDepth, RunWidth);
         }
 
         // Open shelves along the garage's end wall: steel posts and four wooden boards.
