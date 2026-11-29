@@ -1,7 +1,7 @@
 # Short Drive
 
-Get in the car and drive down an endless desert road. A personal project, in the spirit of The Long Drive, made to run on
-a phone. The car comes from the Real House project.
+Get in the car and drive down an endless desert road. A personal project, in the spirit of The Long Drive, for PC and
+phone, optimized for phones. The car comes from the Real House project. What comes next is in [PLAN.md](PLAN.md).
 
 ## Tools
 
