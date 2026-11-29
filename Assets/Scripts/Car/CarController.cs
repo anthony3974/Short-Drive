@@ -1,0 +1,166 @@
+using UnityEngine;
+
+namespace ShortDrive
+{
+    /// <summary>
+    /// The car: a Rigidbody on four WheelColliders, adapted from the Real House project's. Power is set as an
+    /// acceleration so it's easy to tune, and fades toward the top speed. Input comes from <see cref="DriveInput"/>
+    /// unless a test or script overrides it.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody))]
+    public class CarController : MonoBehaviour
+    {
+        [Header("Wheels (front left, front right, rear left, rear right)")]
+        public WheelCollider[] wheels = new WheelCollider[4];
+        public Transform[] wheelMeshes = new Transform[4];
+        public DriveInput input;
+
+        [Header("Power")]
+        [Tooltip("Metres per second per second from a standstill. The Real House car had about 8.")]
+        public float acceleration = 4f;
+        [Tooltip("Share of that power left at top speed.")]
+        [Range(0.1f, 1f)] public float powerAtTopSpeed = 0.55f;
+        public float topSpeedKmh = 110f;
+        public float reverseAcceleration = 1.8f;
+        public float reverseTopSpeedKmh = 25f;
+
+        [Header("Brakes and steering")]
+        [Tooltip("Torque on each wheel, newton metres.")]
+        public float brakeTorque = 1300f;
+        public float engineBrakeTorque = 60f;
+        public float maxSteerAngle = 32f;
+        public float highSpeedSteerAngle = 9f;
+        [Tooltip("Degrees per second the front wheels turn.")]
+        public float steerRate = 110f;
+
+        [Header("Stability")]
+        public float downforce = 40f;
+        public Vector3 centerOfMass = new(0f, 0.36f, 0.05f);
+
+        Rigidbody body;
+        float steerAngle;
+        bool overridden;
+        float overrideThrottle, overrideSteer;
+        bool overrideHandbrake;
+
+        public Rigidbody Body => body;
+        /// <summary>Forward speed; negative in reverse.</summary>
+        public float SpeedKmh => body == null ? 0f : Vector3.Dot(body.linearVelocity, transform.forward) * 3.6f;
+        public float Odometer { get; private set; }
+
+        void Awake()
+        {
+            body = GetComponent<Rigidbody>();
+            body.centerOfMass = centerOfMass;
+            // More physics steps for the wheels at low speed, where they jitter most.
+            wheels[0].ConfigureVehicleSubsteps(6f, 12, 8);
+        }
+
+        public void SetDrivingInput(float throttle, float steer, bool handbrake)
+        {
+            overridden = true;
+            overrideThrottle = Mathf.Clamp(throttle, -1f, 1f);
+            overrideSteer = Mathf.Clamp(steer, -1f, 1f);
+            overrideHandbrake = handbrake;
+        }
+
+        /// <summary>Stands the car on the road at a world Z, facing along it (+Z), stopped.</summary>
+        public void PlaceOnRoad(WorldStreamer world, double z)
+        {
+            var shape = world.Shape;
+            // In the right-hand lane.
+            float lane = shape.HalfRoad * 0.5f;
+            var position = new Vector3((float)(shape.RoadX(z) - world.OriginX) + lane,
+                shape.RoadHeight(z) + 0.15f, (float)(z - world.OriginZ));
+            var forward = new Vector3((float)shape.RoadSlope(z),
+                shape.RoadHeight(z + 0.5) - shape.RoadHeight(z - 0.5), 1f);
+            var rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+
+            transform.SetPositionAndRotation(position, rotation);
+            body.position = position;
+            body.rotation = rotation;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            steerAngle = 0f;
+            foreach (var wheel in wheels)
+            {
+                wheel.motorTorque = 0f;
+                wheel.rotationSpeed = 0f;
+            }
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>Moves the car with the world (origin shift), keeping its speed.</summary>
+        public void Shift(Vector3 by)
+        {
+            var interpolation = body.interpolation;
+            body.interpolation = RigidbodyInterpolation.None;
+            var position = body.position + by;
+            body.position = position;
+            transform.position = position;
+            body.interpolation = interpolation;
+        }
+
+        void FixedUpdate()
+        {
+            float throttle = 0f, steer = 0f;
+            bool handbrake = false;
+            if (overridden)
+            {
+                throttle = overrideThrottle;
+                steer = overrideSteer;
+                handbrake = overrideHandbrake;
+            }
+            else if (input != null)
+            {
+                throttle = input.Throttle;
+                steer = input.Steer;
+                handbrake = input.Handbrake;
+            }
+
+            float speed = SpeedKmh;
+            Odometer += body.linearVelocity.magnitude * Time.fixedDeltaTime;
+
+            float ratio = Mathf.Clamp01(Mathf.Abs(speed) / topSpeedKmh);
+            float target = steer * Mathf.Lerp(maxSteerAngle, highSpeedSteerAngle, Mathf.Sqrt(ratio));
+            steerAngle = Mathf.MoveTowards(steerAngle, target, steerRate * Time.fixedDeltaTime);
+            wheels[0].steerAngle = steerAngle;
+            wheels[1].steerAngle = steerAngle;
+
+            // Pushing against the way the car is rolling brakes; once stopped, "back" reverses.
+            bool against = (throttle > 0.05f && speed < -2f) || (throttle < -0.05f && speed > 2f);
+            float drive = 0f, brake = 0f;
+            if (against) brake = brakeTorque * Mathf.Abs(throttle);
+            else if (Mathf.Abs(throttle) > 0.01f)
+            {
+                if (throttle > 0f && speed < topSpeedKmh)
+                    drive = acceleration * Mathf.Lerp(1f, powerAtTopSpeed, ratio) * throttle;
+                else if (throttle < 0f && speed > -reverseTopSpeedKmh)
+                    drive = reverseAcceleration * throttle;
+            }
+            else brake = Mathf.Abs(speed) < 3f ? brakeTorque * 0.5f : engineBrakeTorque;
+
+            // The whole car's push, shared 40 front to 60 rear.
+            float torque = body.mass * drive * wheels[0].radius;
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                bool rear = i >= 2;
+                wheels[i].motorTorque = torque * (rear ? 0.3f : 0.2f);
+                wheels[i].brakeTorque = handbrake && rear ? brakeTorque * 2.5f : brake;
+                // A parked wheel with a trace of torque doesn't fall asleep and ignore the throttle.
+                if (Mathf.Abs(drive) < 0.001f) wheels[i].motorTorque = 0.0001f;
+            }
+
+            body.AddForce(-transform.up * (downforce * body.linearVelocity.magnitude));
+        }
+
+        void Update()
+        {
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                wheels[i].GetWorldPose(out var position, out var rotation);
+                wheelMeshes[i].SetPositionAndRotation(position, rotation);
+            }
+        }
+    }
+}

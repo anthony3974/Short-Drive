@@ -1,0 +1,6 @@
+{
+    "name": "ShortDrive",
+    "rootNamespace": "ShortDrive",
+    "references": ["Unity.InputSystem"],
+    "autoReferenced": true
+}

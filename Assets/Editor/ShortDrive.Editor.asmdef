@@ -1,0 +1,6 @@
+{
+    "name": "ShortDrive.Editor",
+    "rootNamespace": "ShortDrive.EditorTools",
+    "references": ["ShortDrive", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+    "includePlatforms": ["Editor"]
+}

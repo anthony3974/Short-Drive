@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31860f4eb5cf54e27904e42331c98f64, type: 3}
+  m_Name: WorldSettings
+  m_EditorClassIdentifier: 
+  seed: 1
+  roadWidth: 8
+  curveAmount: 55
+  curveLength: 500
+  roadRise: 7
+  riseLength: 380
+  straightStart: 120
+  hillHeight: 14
+  hillSize: 240
+  bumpHeight: 0.9
+  bumpSize: 28
+  verge: 5
+  blend: 55
+  rocks: 9
+  cacti: 7
+  scrub: 45
+  buildingSpacing: 600
+  viewDistance: 4
