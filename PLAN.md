@@ -12,7 +12,7 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 1. ✅ **Set up the Unity project.** The project, scene, tests and Android build exist, and it is open from Unity Hub.
 2. ✅ **Playtest** by hand. The first playtest was good, and so was the driving.
 3. **Get the feel** right: the car's power, steering and brakes, and the camera.
-4. **Terrain and road.** Noise terrain with some hills, and a randomly generated winding road like The Long Drive's.
+4. ✅ **Terrain and road.** Noise terrain with some hills, and a randomly generated winding road like The Long Drive's.
    It always heads forward, with no full sideways turns. Tune `Assets/World/WorldSettings.asset` first.
 5. **First person.** Walk around on foot and look through your own eyes. No human model to design.
 6. **Car, more like The Long Drive.** Hood, trunk and doors that open. Opening a door (E on PC) and getting in are
