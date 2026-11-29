@@ -2,13 +2,17 @@ using UnityEngine;
 
 namespace ShortDrive
 {
-    /// <summary>The main camera: following behind the car, or in the driver's seat.</summary>
+    /// <summary>
+    /// The main camera: through the player's eyes on foot; following behind the car, or in the driver's seat, when
+    /// driving.
+    /// </summary>
     [RequireComponent(typeof(Camera))]
     public class DriveCamera : MonoBehaviour
     {
         public CarController car;
         public WorldStreamer world;
         public Transform driverEyes;
+        public Walker walker;
 
         public float distance = 7f;
         public float height = 2.4f;
@@ -18,15 +22,24 @@ namespace ShortDrive
         float yaw;
         bool started;
 
-        public bool InCar { get; private set; }
+        /// <summary>Driving seen from the driver's seat rather than from behind.</summary>
+        public bool DriverView { get; private set; }
 
-        public void Toggle() => InCar = !InCar;
+        public void Toggle() => DriverView = !DriverView;
 
         void LateUpdate()
         {
             var target = car.transform;
             var lens = GetComponent<Camera>();
-            if (InCar)
+            if (walker != null && walker.OnFoot)
+            {
+                lens.fieldOfView = 65f;
+                transform.SetPositionAndRotation(walker.EyePosition, walker.Look);
+                // Back in the car, the chase view starts behind it.
+                started = false;
+                return;
+            }
+            if (DriverView)
             {
                 lens.fieldOfView = 68f;
                 transform.SetPositionAndRotation(driverEyes.position, target.rotation);

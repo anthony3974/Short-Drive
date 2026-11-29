@@ -20,6 +20,7 @@ namespace ShortDrive.Tests
         WorldStreamer world;
         CarController car;
 
+        // The game starts on foot; these tests start at the wheel.
         IEnumerator Load()
         {
             yield return SceneManager.LoadSceneAsync("Drive");
@@ -27,6 +28,8 @@ namespace ShortDrive.Tests
             world = Object.FindFirstObjectByType<WorldStreamer>();
             car = world.car;
             for (int i = 0; i < 60; i++) yield return new WaitForFixedUpdate();
+            world.walker.GetIn();
+            for (int i = 0; i < 30; i++) yield return new WaitForFixedUpdate();
         }
 
         [TearDown]
@@ -125,7 +128,7 @@ namespace ShortDrive.Tests
             Shot(shots, "cockpit");
         }
 
-        static void Shot(string folder, string name)
+        internal static void Shot(string folder, string name)
         {
             if (string.IsNullOrEmpty(folder) || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
             var camera = Camera.main;

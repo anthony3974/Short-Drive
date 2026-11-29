@@ -5,8 +5,9 @@ using UnityEngine;
 namespace ShortDrive
 {
     /// <summary>
-    /// Keeps land and road built round the car and drops what's left behind, so the drive never ends. Far from the
-    /// middle of the scene, floats lose precision and the car starts to shake, so now and then everything is moved
+    /// Keeps land and road built round the player (in the car or on foot) and drops what's left behind, so the drive
+    /// never ends. Far from the middle of the scene, floats lose precision and things start to shake, so now and then
+    /// everything is moved
     /// back: <see cref="OriginX"/>/<see cref="OriginZ"/> say where the scene's middle now is in the world.
     /// </summary>
     public class WorldStreamer : MonoBehaviour
@@ -14,8 +15,9 @@ namespace ShortDrive
         public WorldSettings settings;
         public TileBuilder.Materials materials;
         public CarController car;
+        public Walker walker;
 
-        [Tooltip("The world moves back when the car gets this far from the middle of the scene.")]
+        [Tooltip("The world moves back when the player gets this far from the middle of the scene.")]
         public float originShiftDistance = 1000f;
         [Tooltip("Most squares of land built in one frame while driving.")]
         public int tilesPerFrame = 2;
@@ -40,10 +42,17 @@ namespace ShortDrive
         public double CarWorldX => OriginX + car.transform.position.x;
         public double CarWorldZ => OriginZ + car.transform.position.z;
 
+        /// <summary>What the world is built around.</summary>
+        Transform Focus => walker != null && walker.OnFoot ? walker.transform : car.transform;
+
+        public bool HasLand(double x, double z) => land.ContainsKey(new Vector2Int(
+            (int)Math.Floor(x / TileBuilder.Size), (int)Math.Floor(z / TileBuilder.Size)));
+
         void Start()
         {
             Generate();
             car.PlaceOnRoad(this, 0.0);
+            if (walker != null) walker.StartAtHome();
         }
 
         void Generate()
@@ -62,6 +71,9 @@ namespace ShortDrive
                 Clear();
                 Generate();
                 car.PlaceOnRoad(this, CarWorldZ);
+                // A car left far behind has no land to settle on.
+                if (car.Parked && !HasLand(CarWorldX, CarWorldZ)) car.Freeze();
+                if (walker != null && walker.OnFoot) walker.StandOnGround();
                 return;
             }
             ShiftOrigin();
@@ -70,7 +82,7 @@ namespace ShortDrive
 
         void ShiftOrigin()
         {
-            var at = car.transform.position;
+            var at = Focus.position;
             if (Mathf.Abs(at.x) < originShiftDistance && Mathf.Abs(at.z) < originShiftDistance) return;
 
             // Whole tiles, so tile corners stay on round numbers.
@@ -81,6 +93,7 @@ namespace ShortDrive
             foreach (var piece in land.Values) Position(piece);
             foreach (var piece in roads.Values) Position(piece);
             car.Shift(-shift);
+            if (walker != null) walker.Shift(-shift);
             Physics.SyncTransforms();
         }
 
@@ -89,8 +102,9 @@ namespace ShortDrive
 
         void Stream(int budget)
         {
-            int cx = (int)Math.Floor(CarWorldX / TileBuilder.Size);
-            int cz = (int)Math.Floor(CarWorldZ / TileBuilder.Size);
+            var focus = Focus.position;
+            int cx = (int)Math.Floor((OriginX + focus.x) / TileBuilder.Size);
+            int cz = (int)Math.Floor((OriginZ + focus.z) / TileBuilder.Size);
             int r = settings.viewDistance;
 
             // Drop land a tile further out than it's built, so driving along an edge doesn't rebuild it endlessly.

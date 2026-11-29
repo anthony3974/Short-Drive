@@ -1,7 +1,7 @@
 # Short Drive
 
-Get in the car and drive down an endless desert road. A personal project, in the spirit of The Long Drive, for PC and
-phone, optimized for phones. The car comes from the Real House project. What comes next is in [PLAN.md](PLAN.md).
+Walk out of the house, get in the car and drive down an endless desert road. A personal project, in the spirit of The
+Long Drive, for PC and phone, optimized for phones. The car comes from the Real House project. What comes next is in [PLAN.md](PLAN.md).
 
 ## Tools
 
@@ -14,7 +14,18 @@ phone, optimized for phones. The car comes from the Real House project. What com
 
 ## Play
 
-Open `Assets/Scenes/Drive.unity` and press Play.
+Open `Assets/Scenes/Drive.unity` and press Play. You start on foot outside home, looking at the car.
+
+On foot, seen through your own eyes:
+
+| Action | Keyboard and mouse | Gamepad | Phone |
+|---|---|---|---|
+| Walk | WASD | Left stick | Drag on the left side |
+| Run | Shift | Press the left stick | Drag farther |
+| Look | Mouse (click first, Esc lets go) | Right stick | Drag anywhere else |
+| Get in, beside the car | F | A | GET IN |
+
+Driving:
 
 | Action | Keyboard | Gamepad | Phone |
 |---|---|---|---|
@@ -23,6 +34,7 @@ Open `Assets/Scenes/Drive.unity` and press Play.
 | Handbrake | Space | B | |
 | Put the car back on the road | R | Y | RESET |
 | Chase or driver's view | C | X | VIEW |
+| Get out, once nearly stopped | F | A | GET OUT |
 
 ## Build for a phone
 
@@ -35,7 +47,7 @@ Tools/android-build.sh --install   # also installs and starts it on a USB-connec
 
 ## Tune the world
 
-Select `Assets/World/WorldSettings.asset` and change values while the game is playing. The world rebuilds around the car,
+Select `Assets/World/WorldSettings.asset` and change values while the game is playing. The world rebuilds around you,
 and the values are kept after you stop.
 
 | Group | Settings |
@@ -54,15 +66,17 @@ scene, so put values you want to keep in `CarController.cs`.
 |---|---|
 | `Scripts/World/WorldShape.cs` | The road's path, ground height and building spots, as pure functions of position |
 | `Scripts/World/TileBuilder.cs` | Meshes for one square of land or one stretch of road |
-| `Scripts/World/WorldStreamer.cs` | Loads squares round the car, drops old ones, and moves the world back every 1 km |
+| `Scripts/World/WorldStreamer.cs` | Loads squares round the player, drops old ones, and moves the world back every 1 km |
 | `Scripts/World/Noise.cs` | Seeded noise that never repeats |
-| `Scripts/Car/` | Car physics, controls and camera |
-| `Editor/ProjectSetup.cs` | **Short Drive > Set Up Project**: textures, materials, car and scene, all from code |
+| `Scripts/Car/` | Car physics, all controls and the camera |
+| `Scripts/Player/Walker.cs` | Walking, and getting in and out of the car |
+| `Editor/ProjectSetup.cs` | **Short Drive > Set Up Project**: textures, materials, car, player and scene, all from code |
 | `Assets/Car/Models/build_car.py` | Blender script for the car |
 
 The road always heads toward +Z and has one X for every Z, so it can bend but never loops back or branches.
 
 ## Tests
 
-Window > General > Test Runner > PlayMode. An autopilot checks acceleration, drives 3 km along the road, and the ground
-is checked never to cover the road. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.
+Window > General > Test Runner > PlayMode. An autopilot checks acceleration and drives 3 km along the road, and the
+ground is checked never to cover the road. Walking tests cover getting in and out, leaving the car far behind, and the
+keyboard and touch controls. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.

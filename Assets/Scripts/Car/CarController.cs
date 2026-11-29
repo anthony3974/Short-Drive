@@ -42,8 +42,16 @@ namespace ShortDrive
         bool overridden;
         float overrideThrottle, overrideSteer;
         bool overrideHandbrake;
+        float parkedFor;
 
         public Rigidbody Body => body;
+        /// <summary>Nobody at the wheel: the handbrake is on and driving input is ignored.</summary>
+        public bool Parked { get; private set; }
+        /// <summary>
+        /// A parked car that has come to rest is held where it is, so it can't creep down a slope, or fall when the land
+        /// under it is unloaded because the player walked away.
+        /// </summary>
+        public bool Frozen => body.isKinematic;
         /// <summary>Forward speed; negative in reverse.</summary>
         public float SpeedKmh => body == null ? 0f : Vector3.Dot(body.linearVelocity, transform.forward) * 3.6f;
         public float Odometer { get; private set; }
@@ -64,6 +72,36 @@ namespace ShortDrive
             overrideHandbrake = handbrake;
         }
 
+        public void Park()
+        {
+            Parked = true;
+            parkedFor = 0f;
+        }
+
+        public void TakeWheel()
+        {
+            Parked = false;
+            Unfreeze();
+        }
+
+        public void Freeze()
+        {
+            if (body.isKinematic) return;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            // A kinematic body can't use Continuous.
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            body.isKinematic = true;
+        }
+
+        void Unfreeze()
+        {
+            if (!body.isKinematic) return;
+            body.isKinematic = false;
+            body.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            body.WakeUp();
+        }
+
         /// <summary>Stands the car on the road at a world Z, facing along it (+Z), stopped.</summary>
         public void PlaceOnRoad(WorldStreamer world, double z)
         {
@@ -76,6 +114,9 @@ namespace ShortDrive
                 shape.RoadHeight(z + 0.5) - shape.RoadHeight(z - 0.5), 1f);
             var rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
 
+            // A parked car settles on its wheels again, then freezes.
+            Unfreeze();
+            parkedFor = 0f;
             transform.SetPositionAndRotation(position, rotation);
             body.position = position;
             body.rotation = rotation;
@@ -103,9 +144,11 @@ namespace ShortDrive
 
         void FixedUpdate()
         {
+            if (body.isKinematic) return;
             float throttle = 0f, steer = 0f;
             bool handbrake = false;
-            if (overridden)
+            if (Parked) handbrake = true;
+            else if (overridden)
             {
                 throttle = overrideThrottle;
                 steer = overrideSteer;
@@ -152,10 +195,18 @@ namespace ShortDrive
             }
 
             body.AddForce(-transform.up * (downforce * body.linearVelocity.magnitude));
+
+            if (!Parked) return;
+            parkedFor += Time.fixedDeltaTime;
+            bool still = body.linearVelocity.sqrMagnitude < 0.02f && body.angularVelocity.sqrMagnitude < 0.01f;
+            // A second to settle on the springs; after three it's held even if still creeping.
+            if ((parkedFor > 1f && still) || parkedFor > 3f) Freeze();
         }
 
         void Update()
         {
+            // Frozen wheels keep their last pose: with no land under them they would drop.
+            if (body.isKinematic) return;
             for (int i = 0; i < wheels.Length; i++)
             {
                 wheels[i].GetWorldPose(out var position, out var rotation);

@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace ShortDrive.EditorTools
 {
     /// <summary>
-    /// Makes the textures, materials, world settings, car and the Drive scene from code. Safe to run again: it rebuilds
+    /// Makes the textures, materials, world settings, car, player and the Drive scene from code. Safe to run again: it rebuilds
     /// the scene and materials but keeps WorldSettings.asset, where the world is tuned.
     /// </summary>
     public static class ProjectSetup
@@ -288,6 +288,27 @@ namespace ShortDrive.EditorTools
             root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name)
             ?? throw new InvalidOperationException($"{CarModel} has no part called {name}.");
 
+        // ---------------------------------------------------------------- player
+
+        // No body to draw: the player is only ever seen from their own eyes.
+        static Walker BuildPlayer(CarController car)
+        {
+            var player = new GameObject("Player");
+            var body = player.AddComponent<CharacterController>();
+            body.height = Walker.BodyHeight;
+            body.radius = Walker.BodyRadius;
+            body.center = new Vector3(0f, Walker.BodyHeight / 2f, 0f);
+            body.skinWidth = 0.03f;
+            body.stepOffset = 0.35f;
+            body.slopeLimit = 50f;
+            // At high frame rates each step is tiny, and the default would ignore it.
+            body.minMoveDistance = 0f;
+            var walker = player.AddComponent<Walker>();
+            walker.car = car;
+            walker.exitPoint = Find(car.transform, "ExitPoint");
+            return walker;
+        }
+
         // ---------------------------------------------------------------- scene
 
         static void BuildScene(UnityEngine.SceneManagement.Scene scene, WorldSettings settings,
@@ -306,6 +327,10 @@ namespace ShortDrive.EditorTools
             world.materials = materials;
             world.car = car;
 
+            var walker = BuildPlayer(car);
+            walker.world = world;
+            world.walker = walker;
+
             var camera = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             camera.nearClipPlane = 0.08f;
             camera.farClipPlane = 600f;
@@ -316,12 +341,15 @@ namespace ShortDrive.EditorTools
             view.car = car;
             view.world = world;
             view.driverEyes = Find(car.transform, "CameraInterior");
+            view.walker = walker;
 
             var input = new GameObject("Controls").AddComponent<DriveInput>();
             input.car = car;
             input.world = world;
             input.view = view;
             car.input = input;
+            input.walker = walker;
+            walker.input = input;
 
             var sky = AssetDatabase.LoadAssetAtPath<Material>($"{WorldMaterialFolder}/Sky.mat");
             if (sky == null)

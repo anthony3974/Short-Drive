@@ -1,0 +1,193 @@
+using UnityEngine;
+
+namespace ShortDrive
+{
+    /// <summary>
+    /// The player on foot, seen only through their own eyes (there is no body to draw), and getting in and out of the
+    /// car. The object stands at the feet. Input comes from <see cref="DriveInput"/> unless a test or script overrides
+    /// it.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public class Walker : MonoBehaviour
+    {
+        public const float BodyHeight = 1.8f, BodyRadius = 0.3f, EyeHeight = 1.65f;
+
+        public CarController car;
+        [Tooltip("Where the driver steps out, beside their door.")]
+        public Transform exitPoint;
+        public WorldStreamer world;
+        public DriveInput input;
+
+        [Tooltip("Metres per second.")]
+        public float walkSpeed = 3f;
+        public float runSpeed = 6f;
+        [Tooltip("How near the car's side you must be to get in, in metres.")]
+        public float reach = 1.5f;
+        public float maxExitSpeedKmh = 5f;
+
+        CharacterController controller;
+        float yaw, pitch, fall;
+        bool overridden, overrideRun;
+        Vector2 overrideMove;
+
+        public bool OnFoot { get; private set; }
+        public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
+        public Quaternion Look => Quaternion.Euler(pitch, yaw, 0f);
+
+        public bool CanGetIn
+        {
+            get
+            {
+                if (!OnFoot) return false;
+                var chest = transform.position + Vector3.up * 0.8f;
+                foreach (var part in car.GetComponents<BoxCollider>())
+                    if ((part.ClosestPoint(chest) - chest).sqrMagnitude <= reach * reach) return true;
+                return false;
+            }
+        }
+
+        /// <summary>True when driving slowly enough to step out.</summary>
+        public bool CanGetOut => !OnFoot && car.Body.linearVelocity.magnitude * 3.6f <= maxExitSpeedKmh;
+
+        void Awake()
+        {
+            controller = GetComponent<CharacterController>();
+            controller.enabled = OnFoot;
+        }
+
+        public void SetWalkingInput(Vector2 move, bool run)
+        {
+            overridden = true;
+            overrideMove = Vector2.ClampMagnitude(move, 1f);
+            overrideRun = run;
+        }
+
+        /// <summary>Turns to a compass heading in degrees (0 is +Z), looking level.</summary>
+        public void Face(float heading)
+        {
+            yaw = heading;
+            pitch = 0f;
+        }
+
+        /// <summary>On foot just outside the home's door, looking at the car, which is left parked.</summary>
+        public void StartAtHome()
+        {
+            var home = world.Shape.BuildingAt(0);
+            // The home is 8 m deep with its door facing the road.
+            double x = home.X - home.Side * 6.0, z = home.Z;
+            var feet = new Vector3((float)(x - world.OriginX), world.Shape.Height(x, z) + 0.05f,
+                (float)(z - world.OriginZ));
+            var toCar = car.transform.position - feet;
+            car.Park();
+            Stand(feet, Mathf.Atan2(toCar.x, toCar.z) * Mathf.Rad2Deg);
+        }
+
+        /// <summary>Puts the player on foot at a place in the scene.</summary>
+        public void Stand(Vector3 feet, float heading)
+        {
+            OnFoot = true;
+            Face(heading);
+            MoveTo(feet);
+        }
+
+        public void GetIn()
+        {
+            OnFoot = false;
+            controller.enabled = false;
+            car.TakeWheel();
+        }
+
+        /// <summary>
+        /// Steps out by the driver's door, or the other door, the back or the front if that's blocked. False when
+        /// moving too fast or there's no room anywhere.
+        /// </summary>
+        public bool TryGetOut()
+        {
+            if (!CanGetOut) return false;
+            var body = car.transform;
+            var driver = body.InverseTransformPoint(exitPoint.position);
+            var spots = new[]
+            {
+                driver, new Vector3(-driver.x, driver.y, driver.z), new Vector3(0f, 0f, -3f), new Vector3(0f, 0f, 3f),
+            };
+            foreach (var spot in spots)
+            {
+                if (!FindFooting(body.TransformPoint(spot), out var feet)) continue;
+                car.Park();
+                var forward = body.forward;
+                Stand(feet, Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg);
+                return true;
+            }
+            return false;
+        }
+
+        // The ground under a spot beside the car, if a person fits there.
+        bool FindFooting(Vector3 near, out Vector3 feet)
+        {
+            feet = default;
+            float best = float.MaxValue;
+            foreach (var hit in Physics.RaycastAll(near + Vector3.up * 1.5f, Vector3.down, 5f, ~0,
+                         QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.transform.IsChildOf(car.transform) || hit.distance >= best) continue;
+                best = hit.distance;
+                feet = hit.point + Vector3.up * 0.05f;
+            }
+            if (best == float.MaxValue) return false;
+
+            // Start a little off the ground, so a slope doesn't count as being in the way.
+            var low = feet + Vector3.up * (BodyRadius + 0.25f);
+            var high = feet + Vector3.up * (BodyHeight - BodyRadius);
+            return !Physics.CheckCapsule(low, high, BodyRadius, ~0, QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>Stands the player on top of the land again, after it has been rebuilt.</summary>
+        public void StandOnGround()
+        {
+            var at = transform.position;
+            at.y = world.Shape.Height(world.OriginX + at.x, world.OriginZ + at.z) + 0.05f;
+            MoveTo(at);
+        }
+
+        /// <summary>Moves the player with the world (origin shift).</summary>
+        public void Shift(Vector3 by) => MoveTo(transform.position + by);
+
+        // The CharacterController keeps its own position, so it's off while the object is moved.
+        void MoveTo(Vector3 feet)
+        {
+            controller.enabled = false;
+            transform.position = feet;
+            controller.enabled = OnFoot;
+            fall = 0f;
+        }
+
+        void Update()
+        {
+            if (!OnFoot) return;
+            var move = Vector2.zero;
+            bool run = false;
+            if (overridden)
+            {
+                move = overrideMove;
+                run = overrideRun;
+            }
+            else if (input != null)
+            {
+                move = input.Move;
+                run = input.Run;
+                yaw = Mathf.Repeat(yaw + input.Look.x, 360f);
+                pitch = Mathf.Clamp(pitch - input.Look.y, -85f, 85f);
+            }
+
+            var velocity = Quaternion.Euler(0f, yaw, 0f) * new Vector3(move.x, 0f, move.y) *
+                           (run ? runSpeed : walkSpeed);
+            // A steady push down while grounded keeps the feet on the ground going downhill.
+            fall = controller.isGrounded ? -4f : fall - 9.81f * Time.deltaTime;
+            velocity.y = fall;
+            controller.Move(velocity * Time.deltaTime);
+
+            var at = transform.position;
+            if (at.y < world.Shape.Height(world.OriginX + at.x, world.OriginZ + at.z) - 3f) StandOnGround();
+        }
+    }
+}
