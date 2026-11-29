@@ -1,17 +1,38 @@
 # Short Drive plan
 
+A first-person driving game in the spirit of The Long Drive, for PC and phone, optimized for phones.
+
 The loop: start at home, get in the car, drive, run low on fuel, stop at a building to find more, drive on.
 
 ## Built, not yet tried by hand
 - Endless desert road with hills, rocks, cacti, scrub and plain box buildings (the first one is "home").
 - The car, with keyboard, gamepad and touch controls, and chase and driver's views.
 
-## Next
-1. Tune the terrain (`Assets/World/WorldSettings.asset`) and the car's feel on a phone.
-2. Fuel: a gauge, an empty tank stops the car, and cans to find at buildings. Needs getting out and walking.
+## Steps, in order
+1. **Set up the Unity project.** The project, scene, tests and Android build exist. Left: add it to Unity Hub and open it.
+2. **Playtest** by hand, on PC and phone.
+3. **Get the feel** right: the car's power, steering and brakes, and the camera.
+4. **Terrain and road.** Noise terrain with some hills, and a randomly generated winding road like The Long Drive's.
+   It always heads forward, with no full sideways turns. Tune `Assets/World/WorldSettings.asset` first.
+5. **First person.** Walk around on foot and look through your own eyes. No human model to design.
+6. **Car, more like The Long Drive.** Hood, trunk and doors that open. Opening a door (E on PC) and getting in are
+   separate actions.
+7. **Starter house**, in place of the "home" box. The Long Drive style without copying it: simple shapes that run well,
+   one floor, real-world size, 2 to 3 rooms plus a garage.
+8. **Buildings along the road**, generated as the road goes, random within set ranges. In this order:
+   1. A random building.
+   2. A gas station, with fuel: a gauge, an empty tank stops the car, and stations come often enough to reach.
+   3. A shop.
 
 ## Later, if driving is fun
-- A small single-floor starter house in place of the "home" box.
-- Engine and road sound.
-- Car parts that break, food and water, weather, day and night.
-- Branching or turning roads.
+9. Engine and road sound.
+10. Car parts that break.
+11. Food and water.
+12. Weather, day and night.
+13. Branching roads.
+
+## To decide
+- Controls for car doors and getting in, on PC and phone (step 6). Still to be looked into.
+- Whether the chase view stays in a first-person game (step 5).
+- How buildings are chosen (step 8). Proposal: each building spot picks a type from the world seed, with weighted
+  chances and a guaranteed gas station in every group of a few spots. Driving back then shows the same buildings.
