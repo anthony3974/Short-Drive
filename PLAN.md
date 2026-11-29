@@ -6,7 +6,7 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 
 ## Built
 - Endless desert road with hills, rocks, cacti, scrub and plain box buildings.
-- A starter house with doors, a garage with shelving, a T-shaped driveway and simple furniture (step 7, draft 2).
+- A starter house with doors, a garage with shelving, a wide driveway and simple furniture (step 7, draft 2).
 - The car, with keyboard, gamepad and touch controls, and chase and driver's views.
 - Walking in first person from home, and getting in and out of the car (step 5, not yet tried by hand).
 - A four-door car with a hood and trunk that open, and rounded mirrors (step 6, not yet tried by hand).
