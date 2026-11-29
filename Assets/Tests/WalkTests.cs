@@ -16,6 +16,7 @@ namespace ShortDrive.Tests
     {
         WorldStreamer world;
         CarController car;
+        CarParts parts;
         Walker walker;
         DriveInput input;
         InputDevice device;
@@ -51,6 +52,7 @@ namespace ShortDrive.Tests
             world = Object.FindFirstObjectByType<WorldStreamer>();
             car = world.car;
             walker = world.walker;
+            parts = walker.parts;
             input = Object.FindFirstObjectByType<DriveInput>();
             yield return Seconds(1.5f);
         }
@@ -69,13 +71,17 @@ namespace ShortDrive.Tests
             return world.Shape.Height(world.OriginX + at.x, world.OriginZ + at.z);
         }
 
-        // Walks straight at the driver's door until near enough to get in.
+        // Opens the front door on the near side and walks at its doorway until near enough to get in.
         IEnumerator WalkToCar()
         {
+            bool right = car.transform.InverseTransformPoint(walker.transform.position).x > 0f;
+            (right ? parts.passengerDoor : parts.driverDoor).Open();
+            var spot = car.transform.InverseTransformPoint(walker.exitPoint.position);
+            if (right) spot.x = -spot.x;
             float until = Time.time + 20f;
             while (!walker.CanGetIn && Time.time < until)
             {
-                walker.Face(Heading(walker.transform.position, walker.exitPoint.position));
+                walker.Face(Heading(walker.transform.position, car.transform.TransformPoint(spot)));
                 walker.SetWalkingInput(Vector2.up, false);
                 yield return null;
             }
@@ -126,6 +132,7 @@ namespace ShortDrive.Tests
             Assert.That(walker.TryGetOut(), "Should get out once stopped.");
             var side = car.transform.InverseTransformPoint(walker.transform.position);
             Assert.That(side.x, Is.LessThan(-1f), "Should step out of the driver's side, on the left.");
+            Assert.That(parts.driverDoor.IsOpen, "Getting out opens the door.");
 
             // Pushing the pedal does nothing to a parked car.
             car.SetDrivingInput(1f, 0f, false);
@@ -166,6 +173,8 @@ namespace ShortDrive.Tests
             Assert.That(walker.TryGetOut());
             Assert.That(car.transform.InverseTransformPoint(walker.transform.position).x, Is.GreaterThan(1f),
                 "Should use the other door.");
+            Assert.That(parts.passengerDoor.IsOpen);
+            Assert.That(parts.driverDoor.IsShut);
 
             walker.GetIn();
             Block(new Vector3(1.58f, 0.5f, 0f));
@@ -222,6 +231,141 @@ namespace ShortDrive.Tests
             yield return Seconds(3f);
             Assert.That(car.SpeedKmh, Is.GreaterThan(10f));
             Assert.That(car.transform.position.y, Is.EqualTo(carY).Within(0.5f));
+        }
+
+        // Stands the player at a place beside the car, given in the car's space.
+        IEnumerator StandBeside(Vector3 local)
+        {
+            var at = car.transform.TransformPoint(local);
+            walker.Stand(at, car.transform.eulerAngles.y);
+            walker.StandOnGround();
+            walker.SetWalkingInput(Vector2.zero, false);
+            yield return Seconds(0.2f);
+        }
+
+        static Vector3 Middle(CarPart part) => part.GetComponent<Renderer>().bounds.center;
+
+        [UnityTest]
+        public IEnumerator GettingInNeedsAnOpenFrontDoor()
+        {
+            yield return Load();
+            var spot = car.transform.InverseTransformPoint(walker.exitPoint.position);
+            yield return StandBeside(spot);
+            Assert.That(walker.CanGetIn, Is.False, "The door is shut.");
+            parts.rearLeftDoor.Open();
+            Assert.That(walker.CanGetIn, Is.False, "The driver can't get in through a back door.");
+            parts.driverDoor.Open();
+            Assert.That(walker.CanGetIn);
+            parts.driverDoor.Close();
+            parts.passengerDoor.Open();
+            Assert.That(walker.CanGetIn, Is.False, "That door is on the other side.");
+            yield return StandBeside(new Vector3(-spot.x, spot.y, spot.z));
+            Assert.That(walker.CanGetIn);
+        }
+
+        [UnityTest]
+        public IEnumerator EveryPartCanBeAimedAtAndOpens()
+        {
+            yield return Load();
+            var places = new (CarPart part, Vector3 from)[]
+            {
+                (parts.driverDoor, new Vector3(-2.4f, 0f, 0.1f)), (parts.passengerDoor, new Vector3(2.4f, 0f, 0.1f)),
+                (parts.rearLeftDoor, new Vector3(-2.4f, 0f, -0.75f)),
+                (parts.rearRightDoor, new Vector3(2.4f, 0f, -0.75f)),
+                (parts.hood, new Vector3(0f, 0f, 3.5f)), (parts.trunk, new Vector3(0f, 0f, -3.5f)),
+            };
+            foreach (var (part, from) in places)
+            {
+                yield return StandBeside(from);
+                walker.LookToward(Middle(part));
+                Assert.That(walker.AimedPart, Is.EqualTo(part), $"Aiming at {part.name} while shut.");
+
+                var shut = car.transform.InverseTransformPoint(Middle(part));
+                part.Open();
+                yield return Seconds(part.swingTime + 0.2f);
+                var open = car.transform.InverseTransformPoint(Middle(part));
+                if (part.kind == CarPart.Kind.Door)
+                    Assert.That(Mathf.Abs(open.x), Is.GreaterThan(Mathf.Abs(shut.x) + 0.25f),
+                        $"{part.name} should swing out.");
+                else
+                    Assert.That(open.y, Is.GreaterThan(shut.y + 0.25f), $"{part.name} should lift.");
+                walker.LookToward(Middle(part));
+                Assert.That(walker.AimedPart, Is.EqualTo(part), $"Aiming at {part.name} while open.");
+
+                part.Close();
+                yield return Seconds(part.swingTime + 0.2f);
+                Assert.That(part.IsShut);
+                Assert.That(Vector3.Distance(car.transform.InverseTransformPoint(Middle(part)), shut),
+                    Is.LessThan(0.001f), $"{part.name} should shut where it started.");
+            }
+
+            yield return StandBeside(new Vector3(-6f, 0f, 0f));
+            walker.LookToward(car.transform.position + Vector3.up * 0.7f);
+            Assert.That(walker.AimedPart, Is.Null, "Too far away.");
+
+            foreach (var part in parts.All) part.Open();
+            yield return Seconds(0.7f);
+            var views = new (string name, Vector3 from)[]
+            {
+                ("open-front", new Vector3(-3.4f, 0f, 3.2f)), ("open-rear", new Vector3(-3.0f, 0f, -3.6f)),
+                ("open-bay", new Vector3(-0.9f, 0f, 3.0f)), ("open-trunk", new Vector3(-0.7f, 0f, -3.4f)),
+                ("open-door", new Vector3(-2.2f, 0f, -0.9f)),
+            };
+            foreach (var (name, from) in views)
+            {
+                yield return StandBeside(from);
+                var target = name == "open-bay" ? parts.hood.transform.position + car.transform.forward * 0.5f
+                    : name == "open-trunk" ? parts.trunk.transform.position - car.transform.forward * 0.3f
+                    : car.transform.position + Vector3.up * 0.7f;
+                walker.LookToward(target);
+                yield return null;
+                DriveTests.Shot(Shots, name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PartsSwingShutWhenDrivingOff()
+        {
+            yield return Load();
+            foreach (var part in parts.All) part.Open();
+            yield return Seconds(0.7f);
+            walker.GetIn();
+            Assert.That(parts.driverDoor.IsOpen, "Getting in leaves the door open.");
+            car.SetDrivingInput(1f, 0f, false);
+            yield return Seconds(4f);
+            Assert.That(car.SpeedKmh, Is.GreaterThan(parts.shutAboveKmh));
+            foreach (var part in parts.All) Assert.That(part.IsShut, $"{part.name} should be shut.");
+        }
+
+        [UnityTest]
+        public IEnumerator KeyboardOpensAndShutsParts()
+        {
+            yield return Load();
+            var keys = InputSystem.AddDevice<Keyboard>();
+            device = keys;
+
+            IEnumerator Tap(Key key)
+            {
+                InputSystem.QueueStateEvent(keys, new KeyboardState(key));
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                yield return Seconds(0.6f);
+            }
+
+            yield return StandBeside(new Vector3(0f, 0f, 3.5f));
+            walker.LookToward(Middle(parts.hood));
+            yield return Tap(Key.E);
+            Assert.That(parts.hood.IsOpen, "E should open what's aimed at.");
+            walker.LookToward(Middle(parts.hood));
+            yield return Tap(Key.E);
+            Assert.That(parts.hood.IsOpen, Is.False, "E again should shut it.");
+
+            walker.GetIn();
+            yield return Tap(Key.E);
+            Assert.That(parts.driverDoor.IsOpen, "E at the wheel opens the driver's door.");
+            yield return Tap(Key.E);
+            Assert.That(parts.driverDoor.IsOpen, Is.False);
         }
 
         [UnityTest]
@@ -305,6 +449,30 @@ namespace ShortDrive.Tests
             yield return null;
             Assert.That(walker.OnFoot, Is.False, "The button should get in.");
             Assert.That(input.Throttle, Is.EqualTo(0f));
+            Touch(3, TouchPhase.Ended, thumb);
+            yield return Seconds(0.5f);
+
+            // CLOSE DOOR, under GET OUT at the top right.
+            var door = parts.driverDoor.IsOpen ? parts.driverDoor : parts.passengerDoor;
+            door.Close();
+            parts.driverDoor.Open();
+            float small = h * 0.11f, pad = h * 0.04f;
+            float right = safe.xMax - pad - 2f * (small * 1.6f + pad) - small * 1.1f;
+            Touch(4, TouchPhase.Began, new Vector2(right, safe.yMax - pad - small - pad * 0.5f - small * 0.5f));
+            yield return null;
+            yield return null;
+            Assert.That(parts.driverDoor.IsOpen, Is.False, "The button should shut the door.");
+            Touch(4, TouchPhase.Ended, thumb);
+            yield return Seconds(0.5f);
+
+            // On foot, the button above GET IN works the part in the middle of the view.
+            yield return StandBeside(new Vector3(0f, 0f, -3.5f));
+            walker.LookToward(Middle(parts.trunk));
+            Touch(5, TouchPhase.Began, new Vector2(safe.center.x,
+                safe.yMin + pad + small * 1.4f + pad * 0.5f + small * 0.7f));
+            yield return null;
+            yield return null;
+            Assert.That(parts.trunk.IsOpen, "The button should open the trunk.");
         }
     }
 }

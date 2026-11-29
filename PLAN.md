@@ -8,6 +8,7 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 - Endless desert road with hills, rocks, cacti, scrub and plain box buildings (the first one is "home").
 - The car, with keyboard, gamepad and touch controls, and chase and driver's views.
 - Walking in first person from home, and getting in and out of the car (step 5, not yet tried by hand).
+- A four-door car with a hood and trunk that open, and rounded mirrors (step 6, not yet tried by hand).
 
 ## Steps, in order
 1. ✅ **Set up the Unity project.** The project, scene, tests and Android build exist, and it is open from Unity Hub.
@@ -18,7 +19,7 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 5. **First person.** Walk around on foot and look through your own eyes. No human model to design: on foot is first
    person only, and driving keeps the chase view. Built; left: playtest it.
 6. **Car, more like The Long Drive.** Hood, trunk and doors that open. Opening a door (E on PC) and getting in are
-   separate actions.
+   separate actions. Four doors, an engine bay and a trunk. Built; left: playtest it.
 7. **Starter house**, in place of the "home" box. The Long Drive style without copying it: simple shapes that run well,
    one floor, real-world size, 2 to 3 rooms plus a garage.
 8. **Buildings along the road**, generated as the road goes, random within set ranges. In this order:
@@ -34,7 +35,5 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 13. Branching roads.
 
 ## To decide
-- Controls for car doors and getting in, on PC and phone (step 6). Still to be looked into. For now, F (A on a gamepad,
-  a button on the phone) gets in and out.
 - How buildings are chosen (step 8). Proposal: each building spot picks a type from the world seed, with weighted
   chances and a guaranteed gas station in every group of a few spots. Driving back then shows the same buildings.

@@ -3,8 +3,8 @@ using UnityEngine;
 namespace ShortDrive
 {
     /// <summary>
-    /// The player on foot, seen only through their own eyes (there is no body to draw), and getting in and out of the
-    /// car. The object stands at the feet. Input comes from <see cref="DriveInput"/> unless a test or script overrides
+    /// The player on foot, seen only through their own eyes (there is no body to draw), opening parts of the car and
+    /// getting in and out of it. The object stands at the feet. Input comes from <see cref="DriveInput"/> unless a test or script overrides
     /// it.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
@@ -13,6 +13,7 @@ namespace ShortDrive
         public const float BodyHeight = 1.8f, BodyRadius = 0.3f, EyeHeight = 1.65f;
 
         public CarController car;
+        public CarParts parts;
         [Tooltip("Where the driver steps out, beside their door.")]
         public Transform exitPoint;
         public WorldStreamer world;
@@ -21,8 +22,10 @@ namespace ShortDrive
         [Tooltip("Metres per second.")]
         public float walkSpeed = 3f;
         public float runSpeed = 6f;
-        [Tooltip("How near the car's side you must be to get in, in metres.")]
-        public float reach = 1.5f;
+        [Tooltip("How near an open front doorway you must be to get in, in metres.")]
+        public float doorReach = 1f;
+        [Tooltip("How far away a part of the car can be opened from, in metres.")]
+        public float aimReach = 3f;
         public float maxExitSpeedKmh = 5f;
 
         CharacterController controller;
@@ -34,16 +37,24 @@ namespace ShortDrive
         public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
         public Quaternion Look => Quaternion.Euler(pitch, yaw, 0f);
 
-        public bool CanGetIn
+        /// <summary>The part of the car in the middle of the view, if it's near enough to open or shut.</summary>
+        public CarPart AimedPart => OnFoot ? parts.Aimed(new Ray(EyePosition, Look * Vector3.forward), aimReach) : null;
+
+        /// <summary>Standing by a front door that's open.</summary>
+        public bool CanGetIn => OnFoot && (AtDoorway(parts.driverDoor, DriverSpot) ||
+                                           AtDoorway(parts.passengerDoor, PassengerSpot));
+
+        // Where someone stands beside each front door, in the car's space.
+        Vector3 DriverSpot => car.transform.InverseTransformPoint(exitPoint.position);
+        Vector3 PassengerSpot => Vector3.Scale(DriverSpot, new Vector3(-1f, 1f, 1f));
+
+        bool AtDoorway(CarPart door, Vector3 spot)
         {
-            get
-            {
-                if (!OnFoot) return false;
-                var chest = transform.position + Vector3.up * 0.8f;
-                foreach (var part in car.GetComponents<BoxCollider>())
-                    if ((part.ClosestPoint(chest) - chest).sqrMagnitude <= reach * reach) return true;
-                return false;
-            }
+            if (!door.IsOpen) return false;
+            var away = car.transform.TransformPoint(spot) - transform.position;
+            if (Mathf.Abs(away.y) > 1.5f) return false;
+            away.y = 0f;
+            return away.sqrMagnitude <= doorReach * doorReach;
         }
 
         /// <summary>True when driving slowly enough to step out.</summary>
@@ -67,6 +78,14 @@ namespace ShortDrive
         {
             yaw = heading;
             pitch = 0f;
+        }
+
+        /// <summary>Turns to look at a point in the scene.</summary>
+        public void LookToward(Vector3 point)
+        {
+            var to = point - EyePosition;
+            yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
         }
 
         /// <summary>On foot just outside the home's door, looking at the car, which is left parked.</summary>
@@ -98,21 +117,22 @@ namespace ShortDrive
         }
 
         /// <summary>
-        /// Steps out by the driver's door, or the other door, the back or the front if that's blocked. False when
-        /// moving too fast or there's no room anywhere.
+        /// Opens the driver's door and steps out, or uses the other front door, the back or the front if that's blocked.
+        /// False when moving too fast or there's no room anywhere.
         /// </summary>
         public bool TryGetOut()
         {
             if (!CanGetOut) return false;
             var body = car.transform;
-            var driver = body.InverseTransformPoint(exitPoint.position);
-            var spots = new[]
+            var ways = new (Vector3 spot, CarPart door)[]
             {
-                driver, new Vector3(-driver.x, driver.y, driver.z), new Vector3(0f, 0f, -3f), new Vector3(0f, 0f, 3f),
+                (DriverSpot, parts.driverDoor), (PassengerSpot, parts.passengerDoor),
+                (new Vector3(0f, 0f, -3f), null), (new Vector3(0f, 0f, 3f), null),
             };
-            foreach (var spot in spots)
+            foreach (var (spot, door) in ways)
             {
                 if (!FindFooting(body.TransformPoint(spot), out var feet)) continue;
+                if (door != null) door.Open();
                 car.Park();
                 var forward = body.forward;
                 Stand(feet, Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg);

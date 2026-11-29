@@ -15,6 +15,7 @@ namespace ShortDrive
         public WorldStreamer world;
         public DriveCamera view;
         public Walker walker;
+        public CarParts parts;
 
         const float MouseDegrees = 0.1f;            // per pixel of mouse movement
         const float StickDegrees = 140f;            // per second with the right stick pushed fully
@@ -31,9 +32,9 @@ namespace ShortDrive
         public bool Run { get; private set; }
 
         bool touchControls;
-        Rect left, right, gas, brake, reset, camera_, getIn, getOut;
+        Rect left, right, gas, brake, reset, camera_, getIn, getOut, usePart, shutDoor;
         bool leftHeld, rightHeld, gasHeld, brakeHeld;
-        float lastViewTap = -1f, lastDoorTap = -1f;
+        float lastViewTap = -1f, lastDoorTap = -1f, lastPartTap = -1f;
         int moveTouch = -1, lookTouch = -1;
         Vector2 moveFrom, moveAt;
         string notice;
@@ -75,6 +76,8 @@ namespace ShortDrive
             getOut = new Rect(camera_.x - pad - small * 2.2f, reset.y, small * 2.2f, small);
             // Clear of both thumbs, so the finger that taps it isn't on a pedal when the car's controls appear.
             getIn = new Rect((x0 + x1 - big * 1.4f) / 2f, y1 - pad - small * 1.4f, big * 1.4f, small * 1.4f);
+            usePart = new Rect(getIn.x, getIn.y - pad * 0.5f - getIn.height, getIn.width, getIn.height);
+            shutDoor = new Rect(getOut.x - small * 0.3f, getOut.yMax + pad * 0.5f, getOut.width + small * 0.6f, small);
         }
 
         void Update()
@@ -90,7 +93,7 @@ namespace ShortDrive
             Run = false;
             moveTouch = lookTouch = -1;
             leftHeld = rightHeld = gasHeld = brakeHeld = false;
-            bool resetPressed = false, viewPressed = false, doorPressed = false;
+            bool resetPressed = false, viewPressed = false, doorPressed = false, partPressed = false;
 
             var screen = Touchscreen.current;
             if (screen != null)
@@ -100,13 +103,19 @@ namespace ShortDrive
                     bool began = touch.press.wasPressedThisFrame;
                     if (!began && !touch.press.isPressed) continue;
                     touchControls = true;
-                    Press(touch.position.ReadValue(), began, ref resetPressed, ref viewPressed, ref doorPressed);
+                    var at = touch.position.ReadValue();
+                    Press(at, began, ref resetPressed, ref viewPressed, ref doorPressed);
+                    partPressed |= began && ShutDoorShown && shutDoor.Contains(Flip(at));
                 }
 
             var mouse = Mouse.current;
             if (touchControls && mouse != null && mouse.leftButton.isPressed)
-                Press(mouse.position.ReadValue(), mouse.leftButton.wasPressedThisFrame, ref resetPressed,
-                    ref viewPressed, ref doorPressed);
+            {
+                var at = mouse.position.ReadValue();
+                bool began = mouse.leftButton.wasPressedThisFrame;
+                Press(at, began, ref resetPressed, ref viewPressed, ref doorPressed);
+                partPressed |= began && ShutDoorShown && shutDoor.Contains(Flip(at));
+            }
 
             float throttle = (gasHeld ? 1f : 0f) - (brakeHeld ? 1f : 0f);
             float steer = (rightHeld ? 1f : 0f) - (leftHeld ? 1f : 0f);
@@ -123,12 +132,14 @@ namespace ShortDrive
                 resetPressed |= keys.rKey.wasPressedThisFrame;
                 viewPressed |= keys.cKey.wasPressedThisFrame;
                 doorPressed |= keys.fKey.wasPressedThisFrame;
+                partPressed |= keys.eKey.wasPressedThisFrame;
                 if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             }
 
             var pad = Gamepad.current;
             if (pad != null)
             {
+                partPressed |= pad.rightShoulder.wasPressedThisFrame;
                 throttle += pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
                 steer += pad.leftStick.x.ReadValue();
                 handbrake |= pad.buttonEast.isPressed;
@@ -150,6 +161,13 @@ namespace ShortDrive
             }
             if (doorPressed && walker != null && DoorTap() && !walker.TryGetOut())
                 Notice(walker.CanGetOut ? "No room to get out" : "Stop to get out");
+            // The driver's own door. It can always be pulled shut, but only opened when nearly stopped.
+            if (partPressed && parts != null && PartTap())
+            {
+                var door = parts.driverDoor;
+                if (door.IsOpen || walker == null || walker.CanGetOut) door.Toggle();
+                else Notice("Stop to open the door");
+            }
         }
 
         void ReadWalking()
@@ -159,7 +177,8 @@ namespace ShortDrive
             leftHeld = rightHeld = gasHeld = brakeHeld = false;
             var move = Vector2.zero;
             var look = Vector2.zero;
-            bool run = false, doorPressed = false, touching = false;
+            bool run = false, doorPressed = false, partPressed = false, touching = false;
+            var aimed = walker.AimedPart;
 
             var screen = Touchscreen.current;
             bool moveSeen = false, lookSeen = false;
@@ -173,9 +192,14 @@ namespace ShortDrive
                     int id = touch.touchId.ReadValue();
                     if (began)
                     {
-                        if (walker.CanGetIn && getIn.Contains(new Vector2(position.x, Screen.height - position.y)))
+                        if (walker.CanGetIn && getIn.Contains(Flip(position)))
                         {
                             doorPressed = true;
+                            continue;
+                        }
+                        if (aimed != null && usePart.Contains(Flip(position)))
+                        {
+                            partPressed = true;
                             continue;
                         }
                         if (position.x < Screen.width * 0.4f && moveTouch < 0)
@@ -208,9 +232,10 @@ namespace ShortDrive
             {
                 bool clicked = mouse.leftButton.wasPressedThisFrame;
                 var at = mouse.position.ReadValue();
-                if (touchControls && clicked && walker.CanGetIn &&
-                    getIn.Contains(new Vector2(at.x, Screen.height - at.y)))
+                if (touchControls && clicked && walker.CanGetIn && getIn.Contains(Flip(at)))
                     doorPressed = true;
+                else if (touchControls && clicked && aimed != null && usePart.Contains(Flip(at)))
+                    partPressed = true;
                 // A touchscreen also moves the mouse, which mustn't capture it.
                 else if (clicked && !touching && !Application.isMobilePlatform)
                     Cursor.lockState = CursorLockMode.Locked;
@@ -226,12 +251,14 @@ namespace ShortDrive
                 if (keys.aKey.isPressed || keys.leftArrowKey.isPressed) move.x -= 1f;
                 run |= keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed;
                 doorPressed |= keys.fKey.wasPressedThisFrame;
+                partPressed |= keys.eKey.wasPressedThisFrame;
                 if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             }
 
             var pad = Gamepad.current;
             if (pad != null)
             {
+                partPressed |= pad.buttonWest.wasPressedThisFrame;
                 move += pad.leftStick.ReadValue();
                 look += pad.rightStick.ReadValue() * (StickDegrees * Time.unscaledDeltaTime);
                 run |= pad.leftStickButton.isPressed;
@@ -242,6 +269,7 @@ namespace ShortDrive
             Look = look;
             Run = run;
 
+            if (partPressed && aimed != null && PartTap()) aimed.Toggle();
             if (doorPressed && walker.CanGetIn && DoorTap())
             {
                 walker.GetIn();
@@ -258,6 +286,18 @@ namespace ShortDrive
             return true;
         }
 
+        bool PartTap()
+        {
+            if (Time.unscaledTime - lastPartTap <= TapGap) return false;
+            lastPartTap = Time.unscaledTime;
+            return true;
+        }
+
+        bool ShutDoorShown => parts != null && parts.driverDoor.IsOpen;
+
+        // Screen positions start bottom left; GUI rects start top left.
+        static Vector2 Flip(Vector2 at) => new(at.x, Screen.height - at.y);
+
         void Notice(string text)
         {
             notice = text;
@@ -268,7 +308,7 @@ namespace ShortDrive
 
         void Press(Vector2 position, bool began, ref bool resetPressed, ref bool viewPressed, ref bool doorPressed)
         {
-            var at = new Vector2(position.x, Screen.height - position.y);
+            var at = Flip(position);
             leftHeld |= left.Contains(at);
             rightHeld |= right.Contains(at);
             gasHeld |= gas.Contains(at);
@@ -300,9 +340,12 @@ namespace ShortDrive
 
             if (!touchControls)
             {
-                if (walker != null && walker.CanGetOut) Prompt(h, "F  get out");
+                string door = ShutDoorShown ? "E  close door      " : "";
+                if (walker != null && walker.CanGetOut) Prompt(h, door + "F  get out");
+                else if (ShutDoorShown) Prompt(h, door.Trim());
                 return;
             }
+            if (ShutDoorShown) Button(shutDoor, "CLOSE DOOR", false, h / 34);
             if (walker != null && walker.CanGetOut) Button(getOut, "GET OUT", false, h / 34);
             Button(left, "<", leftHeld, h / 10);
             Button(right, ">", rightHeld, h / 10);
@@ -314,12 +357,23 @@ namespace ShortDrive
 
         void DrawWalking(float h)
         {
+            // A dot in the middle, to aim at the car's doors, hood and trunk.
+            if (disc == null) disc = Disc(128);
+            GUI.color = new Color(1f, 1f, 1f, 0.7f);
+            float dot = h * 0.008f;
+            GUI.DrawTexture(new Rect((Screen.width - dot) / 2f, (h - dot) / 2f, dot, dot), disc);
+
+            var aimed = walker.AimedPart;
+            string use = aimed == null ? null : $"{(aimed.IsOpen ? "close" : "open")} {aimed.Label}";
             if (!touchControls)
             {
-                if (walker.CanGetIn) Prompt(h, "F  get in");
+                string text = use == null ? "" : "E  " + use;
+                if (walker.CanGetIn) text += (use == null ? "" : "      ") + "F  get in";
+                if (text.Length > 0) Prompt(h, text);
                 else if (Cursor.lockState != CursorLockMode.Locked) Prompt(h, "Click to look around");
                 return;
             }
+            if (use != null) Button(usePart, use.ToUpperInvariant(), false, h / 28);
             if (walker.CanGetIn) Button(getIn, "GET IN", false, h / 24);
             if (moveTouch < 0) return;
             float r = StickRadius;

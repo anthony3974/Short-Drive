@@ -248,6 +248,25 @@ namespace ShortDrive.EditorTools
                 car.wheelMeshes[i] = mesh;
                 car.wheels[i] = Wheel(root.transform, "Collider " + names[i], mesh.position);
             }
+
+            // What opens. Turning about up swings a left door's back edge out; about right, a negative angle lifts a
+            // front edge and a positive one a back edge.
+            CarPart Part(string name, CarPart.Kind kind, Vector3 axis, float angle)
+            {
+                var part = Find(model.transform, name).gameObject.AddComponent<CarPart>();
+                part.kind = kind;
+                part.axis = axis;
+                part.openAngle = angle;
+                return part;
+            }
+
+            var parts = root.AddComponent<CarParts>();
+            parts.driverDoor = Part("Door_FL", CarPart.Kind.Door, Vector3.up, 62f);
+            parts.passengerDoor = Part("Door_FR", CarPart.Kind.Door, Vector3.up, -62f);
+            parts.rearLeftDoor = Part("Door_RL", CarPart.Kind.Door, Vector3.up, 62f);
+            parts.rearRightDoor = Part("Door_RR", CarPart.Kind.Door, Vector3.up, -62f);
+            parts.hood = Part("Hood", CarPart.Kind.Hood, Vector3.right, -48f);
+            parts.trunk = Part("Trunk", CarPart.Kind.Trunk, Vector3.right, 65f);
             return car;
         }
 
@@ -305,6 +324,7 @@ namespace ShortDrive.EditorTools
             body.minMoveDistance = 0f;
             var walker = player.AddComponent<Walker>();
             walker.car = car;
+            walker.parts = car.GetComponent<CarParts>();
             walker.exitPoint = Find(car.transform, "ExitPoint");
             return walker;
         }
@@ -349,6 +369,7 @@ namespace ShortDrive.EditorTools
             input.view = view;
             car.input = input;
             input.walker = walker;
+            input.parts = car.GetComponent<CarParts>();
             walker.input = input;
 
             var sky = AssetDatabase.LoadAssetAtPath<Material>($"{WorldMaterialFolder}/Sky.mat");
