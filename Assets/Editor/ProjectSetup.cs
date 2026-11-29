@@ -234,11 +234,11 @@ namespace ShortDrive.EditorTools
             body.collisionDetectionMode = CollisionDetectionMode.Continuous;
 
             var chassis = root.AddComponent<BoxCollider>();
-            chassis.center = new Vector3(0f, 0.57f, 0.02f);
-            chassis.size = new Vector3(1.70f, 0.5f, 4.1f);
+            chassis.center = new Vector3(0f, 0.57f, 0f);
+            chassis.size = new Vector3(1.70f, 0.5f, 4.2f);
             var cabin = root.AddComponent<BoxCollider>();
-            cabin.center = new Vector3(0f, 1.07f, -0.34f);
-            cabin.size = new Vector3(1.32f, 0.48f, 1.88f);
+            cabin.center = new Vector3(0f, 1.08f, -0.47f);
+            cabin.size = new Vector3(1.30f, 0.52f, 1.80f);
 
             var car = root.AddComponent<CarController>();
             string[] names = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
