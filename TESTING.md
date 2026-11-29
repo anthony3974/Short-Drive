@@ -1,0 +1,70 @@
+# Test list
+
+Everything built since the first playtest that hasn't been tried by hand. Tick what works, and write what's wrong under
+**Notes** at the bottom.
+
+## Start
+
+- On the PC: open the project from Unity Hub, open `Assets/Scenes/Drive.unity` and press Play.
+- On the phone: plug it in with USB debugging on, close the Unity editor, and run `Tools/android-build.sh --install`.
+
+## 1. Leaving home (PC)
+
+- [ ] You start in the living room, facing the door to the garage.
+- [ ] Walking and looking around feel right. Shift runs.
+- [ ] **E** opens and shuts the front, garage, bathroom and bedroom doors, and you can walk through each one.
+- [ ] Shutting a door while standing in the doorway doesn't trap you.
+- [ ] You can walk around the car to the shelves, and you can't walk through them.
+- [ ] You can walk out of the open garage.
+- [ ] Open the car's front door (**E**), stand beside it and get in (**F**).
+- [ ] The chase camera is usable inside the garage, and follows the car out smoothly.
+- [ ] Drive down the driveway and turn right onto the road without catching on anything.
+- [ ] Drive out with your car door open. It may clip the side of the garage opening slightly.
+
+## 2. The house's looks
+
+- [ ] The triangle roof looks right from the road, the back and both ends.
+- [ ] The garage size and shelving are what you wanted.
+- [ ] The garage opening (3.4 m) is wide enough beside the 7.5 m driveway. It can go up to about 6 m.
+- [ ] The driveway looks right, with nothing growing on it.
+- [ ] Rooms are bright enough, and the furniture is where you want it.
+- [ ] Note any jagged light in corners or under the roof that bothers you.
+
+## 3. The car
+
+- [ ] The new shape, mirrors and red paint look good up close.
+- [ ] All four doors, the hood and the trunk open and shut when you look at them and press **E**.
+- [ ] Open parts shut on their own once you drive faster than 12 km/h.
+- [ ] You can only get in through an open front door.
+- [ ] While driving slowly, **E** opens and shuts your own door.
+- [ ] **F** gets you out once nearly stopped, in the garage and out on the road.
+- [ ] The driver's view (**C**) is clear enough to see through the windshield.
+- [ ] Walking through an open car door: does it bother you?
+
+## 4. Driving and the world
+
+- [ ] Power, steering and brakes feel right (this settles step 3 in [PLAN.md](PLAN.md)).
+- [ ] **R** puts the car back on the road.
+- [ ] Park, walk far away and come back. The car is where you left it.
+- [ ] Drive back home. The house is there, its doors are as you left them, and you can park in the garage.
+
+## 5. Phone
+
+- [ ] It runs smoothly, indoors and on the road.
+- [ ] Dragging on the left walks, dragging farther runs, and dragging elsewhere looks around.
+- [ ] **OPEN / CLOSE** and **GET IN** appear when expected and are easy to hit.
+- [ ] **GAS**, **BRAKE**, steering, **VIEW**, **RESET**, **CLOSE DOOR** and **GET OUT** work.
+- [ ] Buttons and text aren't cut off by the screen's edges or camera notch.
+- [ ] Indoor lighting looks acceptable on the phone screen.
+
+## 6. Real House
+
+Open the Real House project and its `Assets/Scenes/Greybox.unity` scene.
+
+- [ ] The new car is there in bluish teal.
+- [ ] **E** by the driver's side gets you in and out.
+- [ ] It drives as it did before.
+- [ ] Drive in and out of the garage and watch for the car clipping into walls. Its rear doors, hood and trunk stay shut.
+
+## Notes
+
