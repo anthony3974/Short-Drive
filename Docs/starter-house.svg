@@ -18,11 +18,8 @@
 <rect x="561.6" y="124.4" width="331.2" height="460.8" rx="0" fill="#f6efe3" stroke="none" stroke-width="1.0" />
 <rect x="903.6" y="441.2" width="230.4" height="144.0" rx="0" fill="#dcebf0" stroke="none" stroke-width="1.0" />
 <rect x="903.6" y="124.4" width="230.4" height="306.0" rx="0" fill="#f6efe3" stroke="none" stroke-width="1.0" />
-<rect x="219.6" y="585.2" width="244.8" height="14.4" rx="0" fill="#ffffff" stroke="none" stroke-width="1.0" />
-<line x1="219.6" y1="596.0" x2="464.4" y2="596.0" stroke="#d9661f" stroke-width="1.6" />
-<line x1="219.6" y1="592.4" x2="464.4" y2="592.4" stroke="#d9661f" stroke-width="1.6" />
-<line x1="219.6" y1="588.8" x2="464.4" y2="588.8" stroke="#d9661f" stroke-width="1.6" />
-<text x="342.0" y="571.4" font-size="12" font-weight="bold" fill="#d9661f" text-anchor="middle" >garage door, 3.4 m (rolls up)</text>
+<rect x="219.6" y="585.2" width="244.8" height="14.4" rx="0" fill="#e4e4e2" stroke="none" stroke-width="1.0" />
+<text x="342.0" y="571.4" font-size="12" font-weight="bold" fill="#4d4234" text-anchor="middle" >open front, 3.4 m (no door)</text>
 <rect x="104.4" y="461.0" width="39.6" height="106.2" rx="1" fill="#d8cbb6" stroke="#8d7b63" stroke-width="1.2" />
 <rect x="104.4" y="354.8" width="39.6" height="106.2" rx="1" fill="#d8cbb6" stroke="#8d7b63" stroke-width="1.2" />
 <rect x="104.4" y="248.6" width="39.6" height="106.2" rx="1" fill="#d8cbb6" stroke="#8d7b63" stroke-width="1.2" />
@@ -115,7 +112,7 @@
 <line x1="59.0" y1="110.0" x2="73.0" y2="110.0" stroke="#2b2520" stroke-width="1.2"/>
 <line x1="59.0" y1="599.5999999999999" x2="73.0" y2="599.5999999999999" stroke="#2b2520" stroke-width="1.2"/>
 <text x="56.0" y="354.8" font-size="14" font-weight="bold" fill="#2b2520" text-anchor="middle" transform="rotate(-90 56.0 354.79999999999995)">6.8 m deep</text>
-<text x="619.0" y="34.0" font-size="22" font-weight="bold" fill="#2b2520" text-anchor="middle" >Short Drive — starter house, draft 2</text>
+<text x="619.0" y="34.0" font-size="22" font-weight="bold" fill="#2b2520" text-anchor="middle" >Short Drive — starter house, draft 4</text>
 <text x="619.0" y="58.0" font-size="14" font-weight="normal" fill="#2b2520" text-anchor="middle" >One floor, gable roof sloping to the front and back, 2.7 m ceilings</text>
 <line x1="120" y1="1272.4" x2="150" y2="1272.4" stroke="#d9661f" stroke-width="5"/>
 <text x="160.0" y="1277.4" font-size="14" font-weight="normal" fill="#2b2520" text-anchor="start" >door you open with E</text>

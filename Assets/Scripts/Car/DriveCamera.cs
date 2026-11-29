@@ -19,7 +19,7 @@ namespace ShortDrive
         [Tooltip("How quickly the camera swings round behind the car.")]
         public float turnSpeed = 4f;
 
-        // Near home the chase camera rides low enough to follow the car out under the garage door.
+        // Near home the chase camera rides low enough to follow the car out of the garage.
         const float GarageHeight = 2.05f, NearHome = 16f, Gap = 0.3f;
         // Once the car is out of the house, with this much room behind it, the camera follows it out.
         const float RoomOutside = 3.5f;

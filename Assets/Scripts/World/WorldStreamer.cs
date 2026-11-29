@@ -70,11 +70,9 @@ namespace ShortDrive
         void BuildHome()
         {
             Home = HomeBuilder.Build(Shape, materials, transform);
-            foreach (var door in Home.Doors)
-            {
-                door.car = car.transform;
-                if (walker != null) door.player = walker.GetComponent<CharacterController>();
-            }
+            if (walker != null)
+                foreach (var door in Home.Doors)
+                    door.player = walker.GetComponent<CharacterController>();
             PositionHome();
         }
 

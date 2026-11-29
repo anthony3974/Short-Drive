@@ -22,7 +22,7 @@ namespace ShortDrive
         {
             public Material sand, road, rock, cactus, scrub, wall, roof, door;
             [Header("The house")]
-            public Material plaster, plasterShade, ceiling, floor, tile, concrete, garage, trim, glass, wood, fabric,
+            public Material plaster, plasterShade, ceiling, floor, tile, concrete, trim, glass, wood, fabric,
                 bedding, white, steel, dark;
         }
 

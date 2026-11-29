@@ -90,7 +90,6 @@ namespace ShortDrive.EditorTools
                 floor = Indoors(M("Floor", new Color(0.58f, 0.40f, 0.25f), 0.2f)),
                 tile = Indoors(M("Tile", new Color(0.60f, 0.72f, 0.76f), 0.4f)),
                 concrete = M("Concrete", new Color(0.56f, 0.54f, 0.50f)),
-                garage = M("GarageDoor", new Color(0.78f, 0.72f, 0.62f), 0.2f),
                 trim = M("Trim", new Color(0.93f, 0.91f, 0.86f), 0.2f),
                 glass = Transparent(M("WindowGlass", new Color(0.55f, 0.72f, 0.80f, 0.10f), 0.55f)),
                 wood = Indoors(M("Wood", new Color(0.48f, 0.30f, 0.17f), 0.25f)),

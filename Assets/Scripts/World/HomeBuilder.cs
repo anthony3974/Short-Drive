@@ -6,7 +6,7 @@ namespace ShortDrive
 {
     /// <summary>
     /// Makes the house from the floor plan in Docs/starter-house.svg: walls with real windows and doorways, a gable roof,
-    /// doors that open, a garage with shelving, a driveway and simple furniture. Everything is boxes, gathered into one mesh per
+    /// doors that open, an open garage with shelving, a driveway and simple furniture. Everything is boxes, gathered into one mesh per
     /// material to keep it cheap on a phone.
     /// </summary>
     public static class HomeBuilder
@@ -25,10 +25,11 @@ namespace ShortDrive
         // Walls therefore run on into the roof, the ground and each other.
         const float Lap = 0.1f;
 
-        const float GarageDoorFrom = 0f, GarageDoorTo = 3.4f;
+        // The garage has no door, only this way in.
+        const float GarageWayFrom = 0f, GarageWayTo = 3.4f;
         // The driveway is a T: a wide apron across the front of the garage, and a narrower run down to the road.
         const float ApronDepth = 5f, ApronWidth = 9f, RunWidth = 4f;
-        const float DrivewayMiddle = (GarageDoorFrom + GarageDoorTo) * 0.5f;
+        const float DrivewayMiddle = (GarageWayFrom + GarageWayTo) * 0.5f;
 
         /// <summary>Whether a place in front of the house is on the driveway, or within a margin of it.</summary>
         public static bool NearDriveway(float x, float y, float margin) => x < 0f &&
@@ -83,7 +84,6 @@ namespace ShortDrive
                 new Vector2(0.85f, 9.47f), new Vector2(1.65f, 9.47f), new Vector2(0.85f, 10.27f));
             home.bedroomDoor = SwingDoor(root.transform, m, m.wood, "Bedroom Door", "door",
                 new Vector2(2.7f, 9.47f), new Vector2(3.6f, 9.47f), new Vector2(2.7f, 10.37f));
-            home.garageDoor = GarageDoor(root.transform, m);
             return home;
         }
 
@@ -93,7 +93,7 @@ namespace ShortDrive
         {
             // Front and back run the whole width; the ends fit between them.
             WallAlongY(b, m, 0f, Outer, North, South,
-                Opening.Garage(GarageDoorFrom, GarageDoorTo), Opening.Window(5.4f, 7.0f), Opening.Door(7.8f, 8.8f),
+                Opening.Garage(GarageWayFrom, GarageWayTo), Opening.Window(5.4f, 7.0f), Opening.Door(7.8f, 8.8f),
                 Opening.Window(10.7f, 11.4f, 1.4f, 2.0f));
             WallAlongY(b, m, Depth - Outer, Depth, North, South,
                 Opening.Window(5.7f, 6.7f, 1.15f), Opening.Window(7.5f, 8.9f), Opening.Window(10.4f, 11.9f));
@@ -183,7 +183,7 @@ namespace ShortDrive
             Slab(0.85f, 1.65f, 9.35f, 9.5f, m.floor);
             Slab(2.7f, 3.6f, 9.35f, 9.5f, m.floor);
             // The garage's is just a skin over the ground, so the car rolls straight out.
-            b.Flat(0f, Outer, GarageDoorFrom, GarageDoorTo, PaveLift, m.concrete);
+            b.Flat(0f, Outer, GarageWayFrom, GarageWayTo, PaveLift, m.concrete);
             b.Flat(Outer, Depth - Outer, North + Outer, Home.GarageEnd, PaveLift, m.concrete);
             // The front step.
             b.Box(-0.8f, 0f, 7.55f, 9.05f, 0f, Floor * 0.5f, _ => m.concrete, true);
@@ -382,38 +382,6 @@ namespace ShortDrive
             var part = door.AddComponent<HouseDoor>();
             part.label = label;
             part.openAngle = Vector3.SignedAngle(along, swing, Vector3.up);
-            part.Measure();
-            return part;
-        }
-
-        static HouseDoor GarageDoor(Transform root, TileBuilder.Materials m)
-        {
-            const float thick = 0.06f, middle = DrivewayMiddle;
-            const float wide = GarageDoorTo - GarageDoorFrom;
-            const int slats = 8;
-            var door = new GameObject("Garage Door");
-            door.transform.SetParent(root, false);
-            door.transform.localPosition = Home.Local(0.09f, middle, GarageHead);
-
-            var boxes = new Boxes(door.transform, "Slats");
-            float slat = GarageHead / slats;
-            for (int i = 0; i < slats; i++)
-            {
-                var centre = new Vector3(0f, -slat * (i + 0.5f), 0f);
-                boxes.Local(new Bounds(centre, new Vector3(thick, slat - 0.02f, wide)), _ => m.garage, false);
-                boxes.Local(new Bounds(centre + Vector3.down * slat * 0.5f, new Vector3(thick * 0.5f, 0.02f, wide)),
-                    _ => m.dark, false);
-            }
-            boxes.Finish();
-
-            var collider = door.AddComponent<BoxCollider>();
-            collider.center = new Vector3(0f, -GarageHead * 0.5f, 0f);
-            collider.size = new Vector3(thick, GarageHead, wide);
-            var part = door.AddComponent<HouseDoor>();
-            part.label = "garage door";
-            part.rolls = true;
-            part.moveTime = 1.8f;
-            part.Measure();
             return part;
         }
 

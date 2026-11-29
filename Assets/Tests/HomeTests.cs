@@ -78,13 +78,13 @@ namespace ShortDrive.Tests
             : thing.GetComponent<Renderer>().bounds.center;
 
         // Looks at something and opens or shuts it, as the E key would.
-        IEnumerator Use(Openable thing, Vector3? at = null)
+        IEnumerator Use(Openable thing)
         {
-            walker.LookToward(at ?? Middle(thing));
+            walker.LookToward(Middle(thing));
             yield return null;
             Assert.That(walker.AimedPart, Is.EqualTo(thing), $"Looking at {thing.name} from {Feet}.");
-            Assert.That(walker.AimedPart.Toggle(), $"{thing.name} should move.");
-            yield return Seconds(thing is HouseDoor door ? door.moveTime + 0.3f : 0.7f);
+            walker.AimedPart.Toggle();
+            yield return Seconds(thing is HouseDoor door ? door.swingTime + 0.3f : 0.7f);
         }
 
         [UnityTest]
@@ -129,7 +129,7 @@ namespace ShortDrive.Tests
                 yield return Walk(from.x, from.y);
                 AssertAt(from.x, from.y, $"Should come back through the {door.name}.");
                 door.Close();
-                yield return Seconds(door.moveTime + 0.3f);
+                yield return Seconds(door.swingTime + 0.3f);
                 Assert.That(door.IsShut);
                 Assert.That(door.GetComponent<BoxCollider>().isTrigger, Is.False, "A shut door is solid.");
             }
@@ -179,30 +179,6 @@ namespace ShortDrive.Tests
         }
 
         [UnityTest]
-        public IEnumerator GarageDoorStopsTheCarAndWaitsForIt()
-        {
-            yield return Load();
-            walker.GetIn();
-            car.SetDrivingInput(0.4f, 0f, false);
-            yield return Seconds(4f);
-            Assert.That(CarAt.x - 2.25f, Is.GreaterThan(-0.1f), "The shut door should stop the car.");
-
-            home.garageDoor.Open();
-            yield return Seconds(2.2f);
-            car.Place(home.Point(0.3f, 1.7f, 0.1f), home.CarRotation);
-            car.SetDrivingInput(0f, 0f, true);
-            yield return Seconds(1f);
-            Assert.That(home.garageDoor.Toggle(), Is.False, "It mustn't shut on the car.");
-            Assert.That(home.garageDoor.IsOpen);
-
-            car.Place(home.CarPosition, home.CarRotation);
-            yield return Seconds(1f);
-            Assert.That(home.garageDoor.Toggle());
-            yield return Seconds(2.2f);
-            Assert.That(home.garageDoor.IsShut);
-        }
-
-        [UnityTest]
         public IEnumerator GetsOutInsideTheGarage()
         {
             yield return Load();
@@ -231,7 +207,12 @@ namespace ShortDrive.Tests
             yield return Walk(4.95f, 3.5f);
             yield return Walk(2.4f, 3.6f);
             AssertAt(2.4f, 3.6f, "Should walk along the car.");
-            yield return Use(home.garageDoor, home.Point(0.1f, 3.0f, 1.2f));
+            // The garage is open to the driveway.
+            yield return Walk(0.8f, 3.0f);
+            yield return Walk(-1.5f, 3.0f);
+            AssertAt(-1.5f, 3.0f, "Should walk out of the open garage.");
+            yield return Walk(0.8f, 3.0f);
+            yield return Walk(2.4f, 3.6f);
             yield return Walk(3.7f, 3.4f);
             yield return Use(parts.driverDoor);
             var spot = home.Plan(walker.exitPoint.position);
@@ -335,9 +316,8 @@ namespace ShortDrive.Tests
             yield return From("outside-back", new Vector3(15f, 18f, 5f), new Vector3(3f, 5.5f, 1.2f));
             yield return From("outside-end", new Vector3(-3.5f, -13f, 2.6f), new Vector3(2.5f, 0f, 1.8f));
             yield return From("driveway", new Vector3(-19f, 11f, 11f), new Vector3(-3f, 3f, 0f), 50f);
-            home.garageDoor.Open();
             home.frontDoor.Open();
-            yield return Seconds(2.2f);
+            yield return Seconds(1f);
             yield return From("outside-open", new Vector3(-10f, -2.5f, 1.9f), new Vector3(2f, 2.5f, 1.2f));
 
             foreach (var door in home.Doors) door.Open();

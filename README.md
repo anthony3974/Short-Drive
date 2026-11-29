@@ -15,7 +15,7 @@ Long Drive, for PC and phone, optimized for phones. The car started as the Real 
 ## Play
 
 Open `Assets/Scenes/Drive.unity` and press Play. You start in your living room, facing the door to the garage. Open it,
-open the garage door, get in the car and drive out.
+get in the car and drive out of the open garage.
 
 On foot, seen through your own eyes:
 
@@ -39,8 +39,7 @@ Driving:
 | Open or shut your door (open only when nearly stopped) | E | RB | CLOSE DOOR |
 | Get out, once nearly stopped (opens the door) | F | A | GET OUT |
 
-The car's doors, hood and trunk swing shut on their own above 12 km/h. The garage door rolls up into a strip at the top
-of the opening: look at the strip to pull it down. It won't shut on the car.
+The car's doors, hood and trunk swing shut on their own above 12 km/h.
 
 ## Build for a phone
 

@@ -269,7 +269,7 @@ namespace ShortDrive
             Look = look;
             Run = run;
 
-            if (partPressed && aimed != null && PartTap() && !aimed.Toggle()) Notice("The car is in the way");
+            if (partPressed && aimed != null && PartTap()) aimed.Toggle();
             if (doorPressed && walker.CanGetIn && DoorTap())
             {
                 walker.GetIn();
