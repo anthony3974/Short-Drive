@@ -19,7 +19,12 @@ namespace ShortDrive
         [Tooltip("How quickly the camera swings round behind the car.")]
         public float turnSpeed = 4f;
 
-        float yaw;
+        // Near home the chase camera rides low enough to follow the car out under the garage door.
+        const float GarageHeight = 2.05f, NearHome = 16f, Gap = 0.3f;
+        // Once the car is out of the house, with this much room behind it, the camera follows it out.
+        const float RoomOutside = 3.5f;
+
+        float yaw, back, lift;
         bool started;
 
         /// <summary>Driving seen from the driver's seat rather than from behind.</summary>
@@ -50,9 +55,30 @@ namespace ShortDrive
             var forward = target.forward;
             float heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
             yaw = started ? Mathf.LerpAngle(yaw, heading, 1f - Mathf.Exp(-turnSpeed * Time.deltaTime)) : heading;
+
+            var home = world.Home;
+            bool nearHome = home != null && home.gameObject.activeInHierarchy &&
+                            (home.transform.position - target.position).sqrMagnitude < NearHome * NearHome;
+            float wanted = nearHome ? Mathf.Min(height, GarageHeight) : height;
+            lift = started ? Mathf.MoveTowards(lift, wanted, Time.deltaTime) : wanted;
+
+            // Never look through a wall: come in at once if one is in the way, and ease back out afterwards.
+            var behind = Quaternion.Euler(0f, yaw, 0f) * Vector3.back;
+            float most = distance, best = distance;
+            if (nearHome)
+            {
+                var from = target.position + Vector3.up * lift;
+                most = best = Mathf.Max(0.5f, home.Clear(from, behind, distance + Gap) - Gap);
+                if (!home.Contains(target.position))
+                {
+                    float outside = home.Outside(from, behind, distance + Gap) - Gap;
+                    if (outside >= RoomOutside) best = Mathf.Min(best, outside);
+                }
+            }
+            back = started ? Mathf.Min(most, Mathf.MoveTowards(back, best, 8f * Time.deltaTime)) : best;
             started = true;
 
-            var position = target.position + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, height, -distance);
+            var position = target.position + behind * back + Vector3.up * lift;
             // Stay above the ground behind the car on crests.
             if (world.Shape != null)
                 position.y = Mathf.Max(position.y,

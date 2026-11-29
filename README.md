@@ -1,6 +1,6 @@
 # Short Drive
 
-Walk out of the house, get in the car and drive down an endless desert road. A personal project, in the spirit of The
+Walk through your house to the garage, get in the car and drive down an endless desert road. A personal project, in the spirit of The
 Long Drive, for PC and phone, optimized for phones. The car started as the Real House project's. What comes next is in [PLAN.md](PLAN.md).
 
 ## Tools
@@ -14,7 +14,8 @@ Long Drive, for PC and phone, optimized for phones. The car started as the Real 
 
 ## Play
 
-Open `Assets/Scenes/Drive.unity` and press Play. You start on foot outside home, looking at the car.
+Open `Assets/Scenes/Drive.unity` and press Play. You start in your living room, facing the door to the garage. Open it,
+open the garage door, get in the car and drive out.
 
 On foot, seen through your own eyes:
 
@@ -23,7 +24,7 @@ On foot, seen through your own eyes:
 | Walk | WASD | Left stick | Drag on the left side |
 | Run | Shift | Press the left stick | Drag farther |
 | Look | Mouse (click first, Esc lets go) | Right stick | Drag anywhere else |
-| Open or shut the door, hood or trunk in the middle of the view | E | X | OPEN / CLOSE button |
+| Open or shut what's in the middle of the view: a house door, or the car's door, hood or trunk | E | X | OPEN / CLOSE button |
 | Get in, by an open front door | F | A | GET IN |
 
 Driving:
@@ -38,7 +39,8 @@ Driving:
 | Open or shut your door (open only when nearly stopped) | E | RB | CLOSE DOOR |
 | Get out, once nearly stopped (opens the door) | F | A | GET OUT |
 
-Doors, hood and trunk swing shut on their own above 12 km/h.
+The car's doors, hood and trunk swing shut on their own above 12 km/h. The garage door rolls up into a strip at the top
+of the opening: look at the strip to pull it down. It won't shut on the car.
 
 ## Build for a phone
 
@@ -83,9 +85,12 @@ scene, so put values you want to keep in `CarController.cs`.
 | `Scripts/World/WorldShape.cs` | The road's path, ground height and building spots, as pure functions of position |
 | `Scripts/World/TileBuilder.cs` | Meshes for one square of land or one stretch of road |
 | `Scripts/World/WorldStreamer.cs` | Loads squares round the player, drops old ones, and moves the world back every 1 km |
+| `Scripts/World/HomeBuilder.cs` | The house, from the floor plan in [Docs/starter-house.svg](Docs/starter-house.svg) |
+| `Scripts/World/Home.cs`, `HouseDoor.cs` | Places in the house, and its doors |
+| `Scripts/Openable.cs` | What the house's doors and the car's parts have in common |
 | `Scripts/World/Noise.cs` | Seeded noise that never repeats |
 | `Scripts/Car/` | Car physics, the parts that open, all controls and the camera |
-| `Scripts/Player/Walker.cs` | Walking, aiming at the car's parts, and getting in and out |
+| `Scripts/Player/Walker.cs` | Walking, aiming at things that open, and getting in and out |
 | `Editor/ProjectSetup.cs` | **Short Drive > Set Up Project**: textures, materials, car, player and scene, all from code |
 | `Assets/Car/Models/build_car.py` | Blender script for the car |
 
@@ -95,4 +100,5 @@ The road always heads toward +Z and has one X for every Z, so it can bend but ne
 
 Window > General > Test Runner > PlayMode. An autopilot checks acceleration and drives 3 km along the road, and the
 ground is checked never to cover the road. Walking tests cover opening each part, getting in and out, leaving the car far
-behind, and the keyboard and touch controls. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.
+behind, and the keyboard and touch controls. House tests cover each door, getting out in the garage, and walking from the
+living room to the car and driving it onto the road. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.

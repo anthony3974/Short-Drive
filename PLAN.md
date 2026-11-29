@@ -5,7 +5,8 @@ A first-person driving game in the spirit of The Long Drive, for PC and phone, o
 The loop: start at home, get in the car, drive, run low on fuel, stop at a building to find more, drive on.
 
 ## Built
-- Endless desert road with hills, rocks, cacti, scrub and plain box buildings (the first one is "home").
+- Endless desert road with hills, rocks, cacti, scrub and plain box buildings.
+- A starter house with doors, a garage and simple furniture (step 7, draft 1).
 - The car, with keyboard, gamepad and touch controls, and chase and driver's views.
 - Walking in first person from home, and getting in and out of the car (step 5, not yet tried by hand).
 - A four-door car with a hood and trunk that open, and rounded mirrors (step 6, not yet tried by hand).
@@ -21,7 +22,8 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 6. **Car, more like The Long Drive.** Hood, trunk and doors that open. Opening a door (E on PC) and getting in are
    separate actions. Four doors, an engine bay and a trunk. Built; left: playtest it.
 7. **Starter house**, in place of the "home" box. The Long Drive style without copying it: simple shapes that run well,
-   one floor, real-world size, 2 to 3 rooms plus a garage.
+   one floor, real-world size, 2 to 3 rooms plus a garage. Draft 1 built from [the floor plan](Docs/starter-house.svg);
+   left: playtest it and say what to change.
 8. **Buildings along the road**, generated as the road goes, random within set ranges. In this order:
    1. A random building.
    2. A gas station, with fuel: a gauge, an empty tank stops the car, and stations come often enough to reach.

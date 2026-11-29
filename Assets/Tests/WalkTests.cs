@@ -11,7 +11,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace ShortDrive.Tests
 {
-    /// <summary>Starting at home on foot, walking, and getting in and out of the car.</summary>
+    /// <summary>Walking, and getting in and out of the car, out in the open. The house has its own tests.</summary>
     public class WalkTests
     {
         WorldStreamer world;
@@ -54,6 +54,12 @@ namespace ShortDrive.Tests
             walker = world.walker;
             parts = walker.parts;
             input = Object.FindFirstObjectByType<DriveInput>();
+
+            // Out of the house: the car on the road, and the player a short walk from it.
+            car.PlaceOnRoad(world, 0.0);
+            var home = world.Shape.BuildingAt(0);
+            var feet = new Vector3((float)home.X - 6f, 0.05f, (float)home.Z);
+            walker.Stand(feet, Heading(feet, car.transform.position));
             yield return Seconds(1.5f);
         }
 
@@ -87,27 +93,6 @@ namespace ShortDrive.Tests
             }
             walker.SetWalkingInput(Vector2.zero, false);
             Assert.That(walker.CanGetIn, "Should reach the car on foot.");
-        }
-
-        [UnityTest]
-        public IEnumerator StartsOnFootByHome()
-        {
-            yield return Load();
-            Assert.That(walker.OnFoot);
-            Assert.That(car.Parked && car.Frozen, "The waiting car should be held still.");
-            Assert.That(walker.CanGetIn, Is.False, "The car is a short walk away.");
-            var home = world.Shape.BuildingAt(0);
-            var at = walker.transform.position;
-            Assert.That(Vector2.Distance(new Vector2(at.x, at.z), new Vector2((float)home.X, (float)home.Z)),
-                Is.LessThan(8f));
-            Assert.That(at.y - GroundUnderWalker(), Is.InRange(-0.05f, 0.2f));
-            var camera = Camera.main.transform;
-            Assert.That(Vector3.Distance(camera.position, walker.EyePosition), Is.LessThan(0.05f));
-            Assert.That(Vector3.Angle(camera.forward, car.transform.position - camera.position), Is.LessThan(20f),
-                "Should start looking at the car.");
-            DriveTests.Shot(Shots, "walk-start");
-            yield return null;
-            DriveTests.Shot(Shots, "walk-start");
         }
 
         [UnityTest]

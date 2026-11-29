@@ -3,8 +3,8 @@ using UnityEngine;
 namespace ShortDrive
 {
     /// <summary>
-    /// The player on foot, seen only through their own eyes (there is no body to draw), opening parts of the car and
-    /// getting in and out of it. The object stands at the feet. Input comes from <see cref="DriveInput"/> unless a test or script overrides
+    /// The player on foot, seen only through their own eyes (there is no body to draw), opening the house's doors and
+    /// parts of the car, and getting in and out of it. The object stands at the feet. Input comes from <see cref="DriveInput"/> unless a test or script overrides
     /// it.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
@@ -37,8 +37,39 @@ namespace ShortDrive
         public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
         public Quaternion Look => Quaternion.Euler(pitch, yaw, 0f);
 
-        /// <summary>The part of the car in the middle of the view, if it's near enough to open or shut.</summary>
-        public CarPart AimedPart => OnFoot ? parts.Aimed(new Ray(EyePosition, Look * Vector3.forward), aimReach) : null;
+        /// <summary>
+        /// The door of the house, or part of the car, in the middle of the view, if it's near enough to open or shut and
+        /// nothing is in front of it.
+        /// </summary>
+        public Openable AimedPart
+        {
+            get
+            {
+                if (!OnFoot) return null;
+                var ray = new Ray(EyePosition, Look * Vector3.forward);
+                Openable best = parts.Aimed(ray, aimReach, out float nearest);
+                if (best != null && Hidden(ray, nearest, car.transform)) best = null;
+                if (best == null) nearest = aimReach;
+                var home = world.Home;
+                if (home == null || !home.gameObject.activeInHierarchy) return best;
+                foreach (var door in home.Doors)
+                    if (door.Hit(ray, out float distance) && distance < nearest &&
+                        !Hidden(ray, distance, door.transform))
+                    {
+                        best = door;
+                        nearest = distance;
+                    }
+                return best;
+            }
+        }
+
+        // Whether anything solid, other than the thing itself, is in the way.
+        bool Hidden(Ray ray, float distance, Transform thing)
+        {
+            foreach (var hit in Physics.RaycastAll(ray, distance - 0.05f, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.collider.transform.IsChildOf(thing) && hit.collider != controller) return true;
+            return false;
+        }
 
         /// <summary>Standing by a front door that's open.</summary>
         public bool CanGetIn => OnFoot && (AtDoorway(parts.driverDoor, DriverSpot) ||
@@ -88,17 +119,11 @@ namespace ShortDrive
             pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
         }
 
-        /// <summary>On foot just outside the home's door, looking at the car, which is left parked.</summary>
+        /// <summary>On foot in the living room, looking toward the garage, where the car is left parked.</summary>
         public void StartAtHome()
         {
-            var home = world.Shape.BuildingAt(0);
-            // The home is 8 m deep with its door facing the road.
-            double x = home.X - home.Side * 6.0, z = home.Z;
-            var feet = new Vector3((float)(x - world.OriginX), world.Shape.Height(x, z) + 0.05f,
-                (float)(z - world.OriginZ));
-            var toCar = car.transform.position - feet;
             car.Park();
-            Stand(feet, Mathf.Atan2(toCar.x, toCar.z) * Mathf.Rad2Deg);
+            Stand(world.Home.StartFeet, world.Home.StartHeading);
         }
 
         /// <summary>Puts the player on foot at a place in the scene.</summary>
@@ -131,7 +156,7 @@ namespace ShortDrive
             };
             foreach (var (spot, door) in ways)
             {
-                if (!FindFooting(body.TransformPoint(spot), out var feet)) continue;
+                if (!FindFooting(body.TransformPoint(spot), out var feet) || WallBetween(feet)) continue;
                 if (door != null) door.Open();
                 car.Park();
                 var forward = body.forward;
@@ -139,6 +164,16 @@ namespace ShortDrive
                 return true;
             }
             return false;
+        }
+
+        // Stepping out mustn't put anyone through a wall of the house.
+        bool WallBetween(Vector3 feet)
+        {
+            var home = world.Home;
+            if (home == null || !home.gameObject.activeInHierarchy) return false;
+            var from = car.transform.TransformPoint(Vector3.up);
+            var to = feet + Vector3.up - from;
+            return home.Clear(from, to.normalized, to.magnitude) < to.magnitude;
         }
 
         // The ground under a spot beside the car, if a person fits there.
@@ -166,6 +201,9 @@ namespace ShortDrive
         {
             var at = transform.position;
             at.y = world.Shape.Height(world.OriginX + at.x, world.OriginZ + at.z) + 0.05f;
+            // Indoors, the floor stands a little above the ground.
+            if (world.Home != null && world.Home.Contains(at) && world.Home.Plan(at).y > Home.GarageEnd)
+                at.y = world.Home.transform.position.y + Home.FloorHeight + 0.05f;
             MoveTo(at);
         }
 

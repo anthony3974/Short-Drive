@@ -269,7 +269,7 @@ namespace ShortDrive
             Look = look;
             Run = run;
 
-            if (partPressed && aimed != null && PartTap()) aimed.Toggle();
+            if (partPressed && aimed != null && PartTap() && !aimed.Toggle()) Notice("The car is in the way");
             if (doorPressed && walker.CanGetIn && DoorTap())
             {
                 walker.GetIn();
@@ -357,7 +357,7 @@ namespace ShortDrive
 
         void DrawWalking(float h)
         {
-            // A dot in the middle, to aim at the car's doors, hood and trunk.
+            // A dot in the middle, to aim at doors, the hood and the trunk.
             if (disc == null) disc = Disc(128);
             GUI.color = new Color(1f, 1f, 1f, 0.7f);
             float dot = h * 0.008f;

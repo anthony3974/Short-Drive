@@ -26,6 +26,7 @@ namespace ShortDrive
         public double OriginX { get; private set; }
         public double OriginZ { get; private set; }
         public int LandCount => land.Count;
+        public Home Home { get; private set; }
 
         class Piece
         {
@@ -51,7 +52,7 @@ namespace ShortDrive
         void Start()
         {
             Generate();
-            car.PlaceOnRoad(this, 0.0);
+            PutCarInGarage();
             if (walker != null) walker.StartAtHome();
         }
 
@@ -60,17 +61,44 @@ namespace ShortDrive
             version = settings.Version;
             Shape = new WorldShape(settings);
             builder = new TileBuilder(Shape, settings, materials);
+            BuildHome();
             Stream(int.MaxValue);
             Physics.SyncTransforms();
+        }
+
+        // Kept for the whole drive, so its doors stay as they were left; hidden while the land under it is unloaded.
+        void BuildHome()
+        {
+            Home = HomeBuilder.Build(Shape, materials, transform);
+            foreach (var door in Home.Doors)
+            {
+                door.car = car.transform;
+                if (walker != null) door.player = walker.GetComponent<CharacterController>();
+            }
+            PositionHome();
+        }
+
+        void PositionHome()
+        {
+            var at = Shape.BuildingAt(0);
+            Home.transform.position = new Vector3((float)(at.X - OriginX), Shape.RoadHeight(at.Z),
+                (float)(at.Z - OriginZ));
+        }
+
+        void PutCarInGarage()
+        {
+            car.Place(Home.CarPosition, Home.CarRotation);
         }
 
         void Update()
         {
             if (settings.Version != version)
             {
+                bool atHome = Home.Contains(car.transform.position);
                 Clear();
                 Generate();
-                car.PlaceOnRoad(this, CarWorldZ);
+                if (atHome) PutCarInGarage();
+                else car.PlaceOnRoad(this, CarWorldZ);
                 // A car left far behind has no land to settle on.
                 if (car.Parked && !HasLand(CarWorldX, CarWorldZ)) car.Freeze();
                 if (walker != null && walker.OnFoot) walker.StandOnGround();
@@ -92,6 +120,7 @@ namespace ShortDrive
             OriginZ += shift.z;
             foreach (var piece in land.Values) Position(piece);
             foreach (var piece in roads.Values) Position(piece);
+            PositionHome();
             car.Shift(-shift);
             if (walker != null) walker.Shift(-shift);
             Physics.SyncTransforms();
@@ -142,6 +171,9 @@ namespace ShortDrive
                 Position(piece);
                 land.Add(key, piece);
             }
+
+            var home = Shape.BuildingAt(0);
+            Home.gameObject.SetActive(HasLand(home.X, home.Z));
         }
 
         static void Remove<T>(Dictionary<T, Piece> pieces, Func<T, bool> gone)
@@ -170,6 +202,9 @@ namespace ShortDrive
         {
             Remove(land, _ => true);
             Remove(roads, _ => true);
+            if (Home == null) return;
+            Dispose(Home.gameObject);
+            Home = null;
         }
     }
 }

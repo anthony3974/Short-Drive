@@ -20,13 +20,14 @@ namespace ShortDrive.Tests
         WorldStreamer world;
         CarController car;
 
-        // The game starts on foot; these tests start at the wheel.
+        // The game starts in the house; these tests start at the wheel, on the road.
         IEnumerator Load()
         {
             yield return SceneManager.LoadSceneAsync("Drive");
             yield return null;
             world = Object.FindFirstObjectByType<WorldStreamer>();
             car = world.car;
+            car.PlaceOnRoad(world, 0.0);
             for (int i = 0; i < 60; i++) yield return new WaitForFixedUpdate();
             world.walker.GetIn();
             for (int i = 0; i < 30; i++) yield return new WaitForFixedUpdate();

@@ -82,8 +82,51 @@ namespace ShortDrive.EditorTools
                 scrub = M("Scrub", new Color(0.50f, 0.46f, 0.25f)),
                 wall = M("Wall", new Color(0.82f, 0.72f, 0.56f)),
                 roof = M("Roof", new Color(0.42f, 0.22f, 0.16f)),
-                door = M("Door", new Color(0.24f, 0.16f, 0.11f)),
+                door = Indoors(M("Door", new Color(0.36f, 0.22f, 0.14f), 0.2f), 0.12f),
+                plaster = Indoors(M("Plaster", new Color(0.90f, 0.86f, 0.77f))),
+                plasterShade = Indoors(M("PlasterShade", new Color(0.82f, 0.78f, 0.70f))),
+                // Only the dim light from the ground reaches a ceiling, so it glows a little.
+                ceiling = Glowing(M("Ceiling", new Color(0.90f, 0.88f, 0.83f)), new Color(0.16f, 0.15f, 0.13f)),
+                floor = Indoors(M("Floor", new Color(0.58f, 0.40f, 0.25f), 0.2f)),
+                tile = Indoors(M("Tile", new Color(0.60f, 0.72f, 0.76f), 0.4f)),
+                concrete = M("Concrete", new Color(0.56f, 0.54f, 0.50f)),
+                garage = M("GarageDoor", new Color(0.78f, 0.72f, 0.62f), 0.2f),
+                trim = M("Trim", new Color(0.93f, 0.91f, 0.86f), 0.2f),
+                glass = Transparent(M("WindowGlass", new Color(0.55f, 0.72f, 0.80f, 0.10f), 0.55f)),
+                wood = Indoors(M("Wood", new Color(0.48f, 0.30f, 0.17f), 0.25f)),
+                fabric = Indoors(M("Fabric", new Color(0.25f, 0.45f, 0.50f))),
+                bedding = Indoors(M("Bedding", new Color(0.82f, 0.76f, 0.66f))),
+                white = Indoors(M("White", new Color(0.90f, 0.91f, 0.92f), 0.5f)),
+                steel = M("Steel", new Color(0.62f, 0.64f, 0.67f), 0.6f),
+                dark = M("Dark", new Color(0.09f, 0.09f, 0.10f), 0.3f),
             };
+        }
+
+        // There are no lamps, and only dim light reaches indoors, so things there glow faintly in their own colour.
+        static Material Indoors(Material material, float glow = 0.2f) =>
+            Glowing(material, material.GetColor("_BaseColor") * glow);
+
+        static Material Glowing(Material material, Color glow)
+        {
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", glow);
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            return material;
+        }
+
+        // See-through on both sides, without casting a shadow.
+        static Material Transparent(Material material)
+        {
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_Cull", (float)CullMode.Off);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            return material;
         }
 
         static Texture2D Sand()
@@ -175,16 +218,7 @@ namespace ShortDrive.EditorTools
                 return material;
             }
 
-            var glass = M("CarGlass", new Color(0.10f, 0.16f, 0.20f, 0.30f), 0.1f, 0.92f);
-            glass.SetFloat("_Surface", 1f);
-            glass.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            glass.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            glass.SetFloat("_ZWrite", 0f);
-            glass.SetFloat("_Cull", (float)CullMode.Off);
-            glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            glass.SetOverrideTag("RenderType", "Transparent");
-            glass.renderQueue = (int)RenderQueue.Transparent;
-            glass.SetShaderPassEnabled("ShadowCaster", false);
+            var glass = Transparent(M("CarGlass", new Color(0.10f, 0.16f, 0.20f, 0.30f), 0.1f, 0.92f));
 
             return new[]
             {

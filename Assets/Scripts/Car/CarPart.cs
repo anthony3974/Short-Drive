@@ -4,7 +4,7 @@ namespace ShortDrive
 {
     /// <summary>A door, the hood or the trunk lid: swings between shut and open about the hinge at its origin.</summary>
     [RequireComponent(typeof(MeshFilter))]
-    public class CarPart : MonoBehaviour
+    public class CarPart : Openable
     {
         public enum Kind { Door, Hood, Trunk }
 
@@ -20,9 +20,8 @@ namespace ShortDrive
         Bounds bounds;
         float swing;                // 0 shut, 1 open
 
-        public bool IsOpen { get; private set; }
-        public bool IsShut => !IsOpen && swing <= 0f;
-        public string Label => kind.ToString().ToLowerInvariant();
+        public override bool IsShut => !IsOpen && swing <= 0f;
+        public override string Label => kind.ToString().ToLowerInvariant();
 
         void Awake()
         {
@@ -30,12 +29,8 @@ namespace ShortDrive
             bounds = GetComponent<MeshFilter>().sharedMesh.bounds;
         }
 
-        public void Open() => IsOpen = true;
-        public void Close() => IsOpen = false;
-        public void Toggle() => IsOpen = !IsOpen;
-
         /// <summary>Whether a ray meets the box round this part, wherever it has swung to, and how far along.</summary>
-        public bool Hit(Ray ray, out float distance)
+        public override bool Hit(Ray ray, out float distance)
         {
             var local = new Ray(transform.InverseTransformPoint(ray.origin),
                 transform.InverseTransformDirection(ray.direction));

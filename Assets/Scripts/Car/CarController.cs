@@ -112,8 +112,12 @@ namespace ShortDrive
                 shape.RoadHeight(z) + 0.15f, (float)(z - world.OriginZ));
             var forward = new Vector3((float)shape.RoadSlope(z),
                 shape.RoadHeight(z + 0.5) - shape.RoadHeight(z - 0.5), 1f);
-            var rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+            Place(position, Quaternion.LookRotation(forward.normalized, Vector3.up));
+        }
 
+        /// <summary>Stands the car somewhere in the scene, stopped.</summary>
+        public void Place(Vector3 position, Quaternion rotation)
+        {
             // A parked car settles on its wheels again, then freezes.
             Unfreeze();
             parkedFor = 0f;

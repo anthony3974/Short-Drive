@@ -19,7 +19,9 @@ namespace ShortDrive
         void Awake() => car = GetComponent<CarController>();
 
         /// <summary>The part being looked at, within reach, or null. Parts on the far side of the car don't count.</summary>
-        public CarPart Aimed(Ray ray, float reach)
+        public CarPart Aimed(Ray ray, float reach) => Aimed(ray, reach, out _);
+
+        public CarPart Aimed(Ray ray, float reach, out float away)
         {
             float body = float.MaxValue;
             foreach (var box in GetComponents<BoxCollider>())
@@ -33,6 +35,7 @@ namespace ShortDrive
                     best = part;
                     nearest = distance;
                 }
+            away = nearest;
             return best;
         }
 

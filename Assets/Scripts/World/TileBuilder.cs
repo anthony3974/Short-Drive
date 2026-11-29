@@ -21,6 +21,9 @@ namespace ShortDrive
         public struct Materials
         {
             public Material sand, road, rock, cactus, scrub, wall, roof, door;
+            [Header("The house")]
+            public Material plaster, plasterShade, ceiling, floor, tile, concrete, garage, trim, glass, wood, fabric,
+                bedding, white, steel, dark;
         }
 
         readonly WorldShape shape;
@@ -161,6 +164,9 @@ namespace ShortDrive
                 var b = shape.BuildingNear(wz);
                 double dx = wx - b.X, dz = wz - b.Z;
                 if (dx * dx + dz * dz < WorldShape.PadRadius * WorldShape.PadRadius) return false;
+                // Nothing grows on the driveway, from the road to the home's garage.
+                if (b.Index == 0 && dx < 0.0 && dz > Home.Width * 0.5 - HomeBuilder.DrivewayEndY - 1.0 &&
+                    dz < Home.Width * 0.5 - HomeBuilder.DrivewayStartY + 1.0) return false;
                 at.y = shape.Height(wx, wz);
                 return true;
             }
@@ -208,22 +214,21 @@ namespace ShortDrive
             box.size = size;
         }
 
-        // Plain boxes for now: walls, a flat roof and a door facing the road.
+        // Plain boxes for now: walls, a flat roof and a door facing the road. The home is made by HomeBuilder.
         void AddBuildings(GameObject tile, double x0, double z0)
         {
             var near = shape.BuildingNear(z0 + Size * 0.5);
             for (long k = near.Index - 1; k <= near.Index + 1; k++)
             {
                 var b = shape.BuildingAt(k);
-                if (b.X < x0 || b.X >= x0 + Size || b.Z < z0 || b.Z >= z0 + Size) continue;
+                if (k == 0 || b.X < x0 || b.X >= x0 + Size || b.Z < z0 || b.Z >= z0 + Size) continue;
 
                 var random = new System.Random(unchecked((int)Noise.Hash(settings.seed + 61, k)));
-                bool home = k == 0;
-                float width = home ? 9f : Range(random, 5f, 11f);
-                float depth = home ? 8f : Range(random, 5f, 9f);
-                float height = home ? 3.2f : Range(random, 2.8f, 4.5f);
+                float width = Range(random, 5f, 11f);
+                float depth = Range(random, 5f, 9f);
+                float height = Range(random, 2.8f, 4.5f);
 
-                var root = new GameObject(home ? "Home" : $"Building {k}").transform;
+                var root = new GameObject($"Building {k}").transform;
                 root.SetParent(tile.transform, false);
                 root.localPosition = new Vector3((float)(b.X - x0), shape.RoadHeight(b.Z), (float)(b.Z - z0));
                 // Local -X faces the road.
