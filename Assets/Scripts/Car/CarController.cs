@@ -29,9 +29,11 @@ namespace ShortDrive
         public float brakeTorque = 1300f;
         public float engineBrakeTorque = 60f;
         public float maxSteerAngle = 32f;
-        public float highSpeedSteerAngle = 9f;
-        [Tooltip("Degrees per second the front wheels turn.")]
-        public float steerRate = 110f;
+        public float highSpeedSteerAngle = 6f;
+        [Tooltip("Degrees per second the front wheels turn into a corner.")]
+        public float steerRate = 55f;
+        [Tooltip("Degrees per second they come back toward straight ahead.")]
+        public float steerReturnRate = 120f;
 
         [Header("Stability")]
         public float downforce = 40f;
@@ -170,7 +172,9 @@ namespace ShortDrive
 
             float ratio = Mathf.Clamp01(Mathf.Abs(speed) / topSpeedKmh);
             float target = steer * Mathf.Lerp(maxSteerAngle, highSpeedSteerAngle, Mathf.Sqrt(ratio));
-            steerAngle = Mathf.MoveTowards(steerAngle, target, steerRate * Time.fixedDeltaTime);
+            bool turningIn = steerAngle * target >= 0f && Mathf.Abs(target) > Mathf.Abs(steerAngle);
+            float rate = turningIn ? steerRate : steerReturnRate;
+            steerAngle = Mathf.MoveTowards(steerAngle, target, rate * Time.fixedDeltaTime);
             wheels[0].steerAngle = steerAngle;
             wheels[1].steerAngle = steerAngle;
 

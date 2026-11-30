@@ -860,8 +860,9 @@ MonoBehaviour:
   brakeTorque: 1300
   engineBrakeTorque: 60
   maxSteerAngle: 32
-  highSpeedSteerAngle: 9
-  steerRate: 110
+  highSpeedSteerAngle: 6
+  steerRate: 55
+  steerReturnRate: 120
   downforce: 40
   centerOfMass: {x: 0, y: 0.36, z: 0.05}
 --- !u!65 &1607475665
