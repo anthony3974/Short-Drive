@@ -77,6 +77,13 @@ and the values are kept after you stop.
 The car's power, top speed, brakes and steering are on the **Car** object's `CarController`. `Set Up Project` rebuilds the
 scene, so put values you want to keep in `CarController.cs`.
 
+## Graphics
+
+| Where | Settings | Looks |
+|---|---|---|
+| PC, and Play in the editor | `Assets/Settings/PC_RPAsset.asset` | sharp soft shadows, 4x anti-aliasing, full resolution, ambient occlusion |
+| Phone | `Assets/Settings/Mobile_RPAsset.asset` | no shadows, 80% resolution |
+
 ## How it works
 
 | File | What it does |
@@ -88,6 +95,7 @@ scene, so put values you want to keep in `CarController.cs`.
 | `Scripts/World/Home.cs`, `HouseDoor.cs` | Places in the house, and its doors |
 | `Scripts/Openable.cs` | What the house's doors and the car's parts have in common |
 | `Scripts/World/Noise.cs` | Seeded noise that never repeats |
+| `Scripts/World/DesktopLooks.cs` | Shows the PC graphics when playing in the editor |
 | `Scripts/Car/` | Car physics, the parts that open, all controls and the camera |
 | `Scripts/Player/Walker.cs` | Walking, aiming at things that open, and getting in and out |
 | `Editor/ProjectSetup.cs` | **Short Drive > Set Up Project**: textures, materials, car, player and scene, all from code |

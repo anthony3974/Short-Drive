@@ -17,8 +17,8 @@ namespace ShortDrive
         const float DoorHead = Floor + 2.1f, GarageHead = 2.4f;
         // The roof's ridge runs along the road, so it slopes down to the front and the back.
         const float RoofSlope = 0.49f, Overhang = 0.45f, GableOverhang = 0.35f;
-        // A phone's shadows are coarse: unless the roof and ceiling are thick, and the roof stands a little above the
-        // ceiling where it comes down to the walls, the sun shows along the walls' tops.
+        // Shadows have limited detail: unless the roof and ceiling are thick, and the roof stands a little above the
+        // ceiling where it comes down to the walls, the sun can show along the walls' tops.
         const float CeilingThickness = 0.45f, RoofThickness = 0.3f, RoofLift = 0.15f;
         const float PaveLift = 0.025f;
         // Shadows are pulled in a little from every edge, so where things only touch, sunlight leaks between them.
