@@ -906,6 +906,26 @@ def build_trim():
     return parts
 
 
+def build_firewall():
+    """The wall between the cabin and the engine bay: from one side skin to the other, and from the floor up into the
+    foot of the windshield, so the engine can't be seen from inside."""
+    y, joint = 0.765, 0.855
+    across = lin(-1.0, 1.0, 33)
+
+    def wall(u, z):
+        return Vector((u * (side_x(y, z) - 0.012), y, z))
+
+    def cowl(u, a):
+        # The top edge sits just under the surface and a little to the cabin's side of the joint between the windshield's
+        # foot and the scuttle, hiding the painted edge there.
+        top = end_window(True, u, 0.0) + Vector((-0.012 * u, -0.008, -0.009))
+        return wall(u, joint - 0.006).lerp(top, a)
+
+    return [shell("Firewall", grid_of(wall, across, lin(0.25, joint, 7)), thickness=0.024, outer="CarTrim"),
+            shell("Cowl", grid_of(cowl, across, lin(0.0, 1.0, 4)), thickness=0.018, outer="CarInterior",
+                  inner="CarInterior")]
+
+
 def build_underside_and_bays():
     """Floor pan, the engine bay under the hood and the tub under the trunk lid."""
     parts = []
@@ -918,7 +938,7 @@ def build_underside_and_bays():
     box("FloorTail", -0.62, 0.62, -2.08, -1.74, 0.34, 0.372, "CarTrim")
 
     # Engine bay: firewall, radiator support, engine, air box and battery.
-    box("Firewall", -0.76, 0.76, 0.74, 0.79, 0.25, 0.86, "CarTrim")
+    parts += build_firewall()
     box("RadiatorSupport", -0.60, 0.60, 1.93, 1.99, 0.29, 0.64, "CarTrim")
     box("Radiator", -0.40, 0.40, 1.88, 1.93, 0.32, 0.62, "CarBrakeDisc", bevel=0.006)
     box("EngineBlock", -0.25, 0.25, 1.10, 1.62, 0.28, 0.57, "CarBrakeDisc", bevel=0.04)
