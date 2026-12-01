@@ -29,17 +29,20 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
    1. ✅ A random building: hollow, with an open doorway, windows, a flat roof and sometimes a porch.
    2. ✅ A gas station, with fuel: a gauge, an empty tank stops the car, and stations come often enough to reach.
       One building in every group of three is a station, with a canopy and two pumps that fill the tank for free.
-   3. A shop: abandoned and left to the desert, with a little food on its shelves. You carry the food out and put it in
+   3. A shop: abandoned and left to the desert, with a little food and water on its shelves. You carry the food out and put it in
       the car's trunk. The food needs the pickup and trunk below, so those come first.
       1. Picking things up: look at an item and take it, one at a time, and put it in the trunk.
       2. The trunk holds what you've put in it, and you can take it out again.
       3. The shop itself, with shelves and a few items on them, picked at random from the building's seed.
-      4. Some starting food at home, in the kitchen or on the garage shelves, so the first trip has something to eat.
+      4. Some starting food at home, in the kitchen or on the garage shelves, so the first trip has something to eat and drink.
 
 ## Later, if driving is fun
 9. Engine and road sound.
 10. Car parts that break.
-11. Food, water and bathroom breaks. Hunger and thirst build up as you drive, and so does the need for the bathroom.
+11. Food, water and bathroom breaks. A food meter and a separate water meter, each draining slowly as you drive, and a
+    need for the bathroom that builds up too. Eating fills the food meter and drinking fills the water meter, so the shop
+    and the house need water bottles as well as food. Nothing here is punishing: running low is a nudge to stop, not a
+    way to lose.
     Eat and drink from what you find in shops, and stop at a gas station or a roadside toilet to go.
 12. Weather, day and night.
 13. Branching roads.
