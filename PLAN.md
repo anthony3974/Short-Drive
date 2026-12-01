@@ -32,7 +32,8 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 ## Later, if driving is fun
 9. Engine and road sound.
 10. Car parts that break.
-11. Food and water.
+11. Food, water and bathroom breaks. Hunger and thirst build up as you drive, and so does the need for the bathroom.
+    Eat and drink from what you find in shops, and stop at a gas station or a roadside toilet to go.
 12. Weather, day and night.
 13. Branching roads.
 
