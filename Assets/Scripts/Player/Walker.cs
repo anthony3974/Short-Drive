@@ -36,6 +36,8 @@ namespace ShortDrive
         public bool OnFoot { get; private set; }
         /// <summary>What's in the player's hands, if anything.</summary>
         public ItemKind? Held { get; private set; }
+        public readonly Needs Needs = new();
+        float lastOdometer = -1f;
         public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
         public Quaternion Look => Quaternion.Euler(pitch, yaw, 0f);
 
@@ -52,17 +54,11 @@ namespace ShortDrive
                 Openable best = parts.Aimed(ray, aimReach, out float nearest);
                 if (best != null && Hidden(ray, nearest, car.transform)) best = null;
                 if (best == null) nearest = aimReach;
-                foreach (var pickup in Pickup.All)
-                    if (pickup.Hit(ray, out float close) && close < nearest && !Hidden(ray, close, pickup.transform))
+                foreach (var thing in Usable.All)
+                    if (thing.Hit(ray, out float close) && close < nearest && !Hidden(ray, close, thing.transform))
                     {
-                        best = pickup;
+                        best = thing;
                         nearest = close;
-                    }
-                foreach (var pump in FuelPump.All)
-                    if (pump.Hit(ray, out float far) && far < nearest && !Hidden(ray, far, pump.transform))
-                    {
-                        best = pump;
-                        nearest = far;
                     }
                 var home = world.Home;
                 if (home == null || !home.gameObject.activeInHierarchy) return best;
@@ -88,6 +84,37 @@ namespace ShortDrive
             Held = kind;
             Notices.Say($"Took the {kind.Name()}");
             return true;
+        }
+
+        bool wasHungry, wasThirsty, neededToilet;
+
+        // A word, once, as each meter runs low.
+        void Remind()
+        {
+            if (Needs.Hungry && !wasHungry) Notices.Say("You're getting hungry");
+            else if (Needs.Thirsty && !wasThirsty) Notices.Say("You're getting thirsty");
+            else if (Needs.NeedsToilet && !neededToilet) Notices.Say("You could do with a toilet");
+            wasHungry = Needs.Hungry;
+            wasThirsty = Needs.Thirsty;
+            neededToilet = Needs.NeedsToilet;
+        }
+
+        /// <summary>Eats or drinks what's in the hands.</summary>
+        public void Consume()
+        {
+            if (Held == null)
+            {
+                Notices.Say("Nothing in your hands to eat or drink");
+                return;
+            }
+            var kind = Held.Value;
+            if (!Needs.Consume(kind))
+            {
+                Notices.Say(kind == ItemKind.Food ? "You're not hungry" : "You're not thirsty");
+                return;
+            }
+            Held = null;
+            Notices.Say(kind == ItemKind.Food ? "Ate the food" : "Drank the water");
         }
 
         /// <summary>What the use button does when aimed at this: the trunk puts things in and takes them out.</summary>
@@ -288,6 +315,11 @@ namespace ShortDrive
 
         void Update()
         {
+            // The meters move with the car, wherever the player is.
+            float odometer = car.Odometer;
+            if (lastOdometer >= 0f) Needs.Drive(odometer - lastOdometer);
+            lastOdometer = odometer;
+            Remind();
             if (!OnFoot) return;
             var move = Vector2.zero;
             bool run = false;

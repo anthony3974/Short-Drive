@@ -7,9 +7,8 @@ namespace ShortDrive
     /// Something small to take: look at it and press the use button, and it's in your hands. Put it in the trunk from
     /// there. Once taken, it stays gone, even when the land round it is unloaded and built again.
     /// </summary>
-    public class Pickup : Openable
+    public class Pickup : Usable
     {
-        public static readonly List<Pickup> All = new();
         // (building number, spot) of everything taken. The home is building 0.
         static readonly HashSet<(long, int)> Taken = new();
 
@@ -17,15 +16,8 @@ namespace ShortDrive
         public (long building, int spot) key;
         public Walker carrier;
 
-        public override bool IsShut => true;
         public override string Label => kind.Name();
         public override string Prompt => $"take the {kind.Name()}";
-
-        Collider box;
-
-        void OnEnable() => All.Add(this);
-
-        void OnDisable() => All.Remove(this);
 
         public static void ForgetTaken() => Taken.Clear();
 
@@ -53,20 +45,8 @@ namespace ShortDrive
             return pickup;
         }
 
-        public override bool Hit(Ray ray, out float distance)
+        protected override void Use()
         {
-            distance = 0f;
-            if (box == null) box = GetComponent<Collider>();
-            if (box == null || !box.Raycast(ray, out var hit, 100f)) return false;
-            distance = hit.distance;
-            return true;
-        }
-
-        // Pressing use "opens" the item, which takes it at once.
-        void Update()
-        {
-            if (!IsOpen) return;
-            Close();
             var walker = carrier != null ? carrier : FindFirstObjectByType<Walker>();
             if (walker == null || !walker.TakeInHand(kind)) return;
             Taken.Add(key);

@@ -32,7 +32,7 @@ namespace ShortDrive
         public bool Run { get; private set; }
 
         bool touchControls;
-        Rect left, right, gas, brake, reset, camera_, getIn, getOut, usePart, shutDoor;
+        Rect left, right, gas, brake, reset, camera_, getIn, getOut, usePart, shutDoor, eat;
         bool leftHeld, rightHeld, gasHeld, brakeHeld;
         float lastViewTap = -1f, lastDoorTap = -1f, lastPartTap = -1f;
         int moveTouch = -1, lookTouch = -1;
@@ -81,6 +81,7 @@ namespace ShortDrive
             // Clear of both thumbs, so the finger that taps it isn't on a pedal when the car's controls appear.
             getIn = new Rect((x0 + x1 - big * 1.4f) / 2f, y1 - pad - small * 1.4f, big * 1.4f, small * 1.4f);
             usePart = new Rect(getIn.x, getIn.y - pad * 0.5f - getIn.height, getIn.width, getIn.height);
+            eat = new Rect(getIn.xMax + pad, getIn.y, small * 1.8f, getIn.height);
             shutDoor = new Rect(getOut.x - small * 0.3f, getOut.yMax + pad * 0.5f, getOut.width + small * 0.6f, small);
         }
 
@@ -181,7 +182,7 @@ namespace ShortDrive
             leftHeld = rightHeld = gasHeld = brakeHeld = false;
             var move = Vector2.zero;
             var look = Vector2.zero;
-            bool run = false, doorPressed = false, partPressed = false, touching = false;
+            bool run = false, doorPressed = false, partPressed = false, touching = false, eatPressed = false;
             var aimed = walker.AimedPart;
 
             var screen = Touchscreen.current;
@@ -199,6 +200,11 @@ namespace ShortDrive
                         if (walker.CanGetIn && getIn.Contains(Flip(position)))
                         {
                             doorPressed = true;
+                            continue;
+                        }
+                        if (walker.Held != null && eat.Contains(Flip(position)))
+                        {
+                            eatPressed = true;
                             continue;
                         }
                         if (aimed != null && usePart.Contains(Flip(position)))
@@ -238,6 +244,8 @@ namespace ShortDrive
                 var at = mouse.position.ReadValue();
                 if (touchControls && clicked && walker.CanGetIn && getIn.Contains(Flip(at)))
                     doorPressed = true;
+                else if (touchControls && clicked && walker.Held != null && eat.Contains(Flip(at)))
+                    eatPressed = true;
                 else if (touchControls && clicked && aimed != null && usePart.Contains(Flip(at)))
                     partPressed = true;
                 // A touchscreen also moves the mouse, which mustn't capture it.
@@ -256,6 +264,7 @@ namespace ShortDrive
                 run |= keys.leftShiftKey.isPressed || keys.rightShiftKey.isPressed;
                 doorPressed |= keys.fKey.wasPressedThisFrame;
                 partPressed |= keys.eKey.wasPressedThisFrame;
+                eatPressed |= keys.qKey.wasPressedThisFrame;
                 if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             }
 
@@ -267,6 +276,7 @@ namespace ShortDrive
                 look += pad.rightStick.ReadValue() * (StickDegrees * Time.unscaledDeltaTime);
                 run |= pad.leftStickButton.isPressed;
                 doorPressed |= pad.buttonSouth.wasPressedThisFrame;
+                eatPressed |= pad.buttonNorth.wasPressedThisFrame;
             }
 
             Move = Vector2.ClampMagnitude(move, 1f);
@@ -274,6 +284,7 @@ namespace ShortDrive
             Run = run;
 
             if (partPressed && aimed != null && PartTap()) walker.Use(aimed);
+            if (eatPressed && PartTap()) walker.Consume();
             if (doorPressed && walker.CanGetIn && DoorTap())
             {
                 walker.GetIn();
@@ -342,6 +353,7 @@ namespace ShortDrive
             Text(new Rect(0, y, Screen.width, h * 0.08f), $"{Mathf.Abs(car.SpeedKmh):0} km/h", h / 16);
             Text(new Rect(0, y + h * 0.075f, Screen.width, h * 0.05f), $"{car.Odometer / 1000f:0.0} km", h / 30);
             DrawFuel(h, y);
+            DrawNeeds(Screen.safeArea, h, y + h * 0.085f);
 
             if (!touchControls)
             {
@@ -388,6 +400,29 @@ namespace ShortDrive
             Text(area, $"Trunk: {walker.parts.Count(ItemKind.Food)} food, {walker.parts.Count(ItemKind.Water)} water",
                 h / 36);
             label.alignment = TextAnchor.MiddleCenter;
+            DrawNeeds(Screen.safeArea, h, area.y + h * 0.05f);
+        }
+
+        // Food and water drain as you drive, and the toilet need fills; the bars go red when it's time to stop.
+        void DrawNeeds(Rect safeArea, float h, float y)
+        {
+            float x = safeArea.xMin + h * 0.04f, width = h * 0.28f, row = h * 0.05f;
+            var needs = walker.Needs;
+            NeedBar(x, y, width, h, "FOOD", needs.Food, needs.Hungry);
+            NeedBar(x, y + row, width, h, "WATER", needs.Water, needs.Thirsty);
+            NeedBar(x, y + row * 2f, width, h, "TOILET", needs.Toilet, needs.NeedsToilet);
+        }
+
+        void NeedBar(float x, float y, float width, float h, string name, float share, bool urgent)
+        {
+            var back = new Rect(x, y + h * 0.03f, width, h * 0.012f);
+            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            GUI.DrawTexture(back, Texture2D.whiteTexture);
+            GUI.color = urgent ? new Color(0.9f, 0.25f, 0.2f) : new Color(0.55f, 0.8f, 0.6f);
+            GUI.DrawTexture(new Rect(back.x, back.y, back.width * share, back.height), Texture2D.whiteTexture);
+            label.alignment = TextAnchor.MiddleLeft;
+            Text(new Rect(x, y, width, h * 0.03f), name, h / 50);
+            label.alignment = TextAnchor.MiddleCenter;
         }
 
         void DrawWalking(float h)
@@ -405,12 +440,16 @@ namespace ShortDrive
             {
                 string text = use == null ? "" : "E  " + use;
                 if (walker.CanGetIn) text += (use == null ? "" : "      ") + "F  get in";
+                if (walker.Held != null)
+                    text += (text.Length == 0 ? "" : "      ") + (walker.Held == ItemKind.Food ? "Q  eat" : "Q  drink");
                 if (text.Length > 0) Prompt(h, text);
                 else if (Cursor.lockState != CursorLockMode.Locked) Prompt(h, "Click to look around");
                 return;
             }
             if (use != null) Button(usePart, use.ToUpperInvariant(), false, h / 28);
             if (walker.CanGetIn) Button(getIn, "GET IN", false, h / 24);
+            if (walker.Held != null)
+                Button(eat, walker.Held == ItemKind.Food ? "EAT" : "DRINK", false, h / 28);
             if (moveTouch < 0) return;
             float r = StickRadius;
             var from = new Vector2(moveFrom.x, h - moveFrom.y);

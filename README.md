@@ -46,6 +46,10 @@ about two in five of the others are abandoned shops with a little food and water
 press the use button to take it, then open the trunk and press it again to put it in, or to take something out. There is
 some food and water at home too, on the kitchen counter and the garage shelves.
 
+Food and water meters drain as you drive, and the need for the toilet builds up. Nothing bad happens when they run out: it's
+just a nudge to stop. Hold a tin or bottle and press Q (Y on a gamepad, EAT or DRINK on a phone) to use it, and look at a
+toilet, at home or in a gas station, and press the use button to go.
+
 To fill up, park within 12 m of a pump, get out, look at it and press the use button (E, X or the on-screen button).
 
 ## Build for a phone

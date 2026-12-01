@@ -274,6 +274,7 @@ namespace ShortDrive
                 (3.1f, shelfY, 1.44f, ItemKind.Food), (4.4f, shelfY, 1.44f, ItemKind.Water),
                 (5.2f, shelfY, 0.34f, ItemKind.Water),
             };
+            Toilet.Make(root, Home.Local(1.92f, 12.28f, Floor + 0.4f), new Vector3(0.8f, 0.8f, 0.7f));
             for (int i = 0; i < items.Length; i++)
                 Pickup.Make(root, Home.Local(items[i].x, items[i].y, items[i].up), items[i].kind, 0, i, m);
         }

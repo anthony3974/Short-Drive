@@ -39,7 +39,7 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 ## Later, if driving is fun
 9. Engine and road sound.
 10. Car parts that break.
-11. Food, water and bathroom breaks. A food meter and a separate water meter, each draining slowly as you drive, and a
+11. ✅ Food, water and bathroom breaks. A food meter and a separate water meter, each draining slowly as you drive, and a
     need for the bathroom that builds up too. Eating fills the food meter and drinking fills the water meter, so the shop
     and the house need water bottles as well as food. Nothing here is punishing: running low is a nudge to stop, not a
     way to lose.

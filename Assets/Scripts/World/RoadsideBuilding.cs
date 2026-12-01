@@ -70,6 +70,11 @@ namespace ShortDrive
             if (gasStation)
             {
                 Pumps(root, m, roof);
+                // A toilet in the back corner, for stopping at.
+                Cube(root, "Toilet", depth / 2f - Thick - 0.7f, depth / 2f - Thick - 0.3f, 0f, 0.4f, width / 2f - Thick - 0.9f,
+                    width / 2f - Thick - 0.3f, m.white, true);
+                Toilet.Make(root, new Vector3(depth / 2f - Thick - 0.6f, 0.4f, width / 2f - Thick - 0.6f),
+                    new Vector3(1.2f, 1f, 1.4f));
                 return;
             }
             if (shop) Shelves(root, random, m, width, depth, index);
