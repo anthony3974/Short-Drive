@@ -214,7 +214,7 @@ namespace ShortDrive
             box.size = size;
         }
 
-        // Plain boxes for now: walls, a flat roof and a door facing the road. The home is made by HomeBuilder.
+        // Random buildings you can walk into, made by RoadsideBuilding. The home is made by HomeBuilder.
         void AddBuildings(GameObject tile, double x0, double z0)
         {
             var near = shape.BuildingNear(z0 + Size * 0.5);
@@ -224,26 +224,17 @@ namespace ShortDrive
                 if (k == 0 || b.X < x0 || b.X >= x0 + Size || b.Z < z0 || b.Z >= z0 + Size) continue;
 
                 var random = new System.Random(unchecked((int)Noise.Hash(settings.seed + 61, k)));
-                float width = Range(random, 5f, 11f);
-                float depth = Range(random, 5f, 9f);
-                float height = Range(random, 2.8f, 4.5f);
-
                 var root = new GameObject($"Building {k}").transform;
                 root.SetParent(tile.transform, false);
                 root.localPosition = new Vector3((float)(b.X - x0), shape.RoadHeight(b.Z), (float)(b.Z - z0));
                 // Local -X faces the road.
                 root.localRotation = Quaternion.Euler(0f, b.Side > 0 ? 0f : 180f, 0f);
-
-                Box(root, "Walls", new Vector3(0f, height / 2f, 0f), new Vector3(depth, height, width),
-                    materials.wall, true);
-                Box(root, "Roof", new Vector3(0f, height + 0.15f, 0f), new Vector3(depth + 0.8f, 0.3f, width + 0.8f),
-                    materials.roof, false);
-                Box(root, "Door", new Vector3(-depth / 2f - 0.03f, 1.05f, 0f), new Vector3(0.1f, 2.1f, 1.1f),
-                    materials.door, false);
+                RoadsideBuilding.Build(root, random, materials);
             }
         }
 
-        static void Box(Transform parent, string name, Vector3 center, Vector3 size, Material material, bool solid)
+        internal static GameObject Box(Transform parent, string name, Vector3 center, Vector3 size, Material material,
+            bool solid)
         {
             var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
             box.name = name;
@@ -252,6 +243,7 @@ namespace ShortDrive
             box.transform.localScale = size;
             box.GetComponent<MeshRenderer>().sharedMaterial = material;
             if (!solid) UnityEngine.Object.DestroyImmediate(box.GetComponent<Collider>());
+            return box;
         }
 
         static float Range(System.Random random, float min, float max) =>

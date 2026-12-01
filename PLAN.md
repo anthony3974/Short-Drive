@@ -25,7 +25,7 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
    one floor, real-world size, 2 to 3 rooms plus a garage. Draft 5, built from
    [the floor plan](Docs/starter-house.svg).
 8. **Buildings along the road**, generated as the road goes, random within set ranges. In this order:
-   1. A random building.
+   1. ✅ A random building: hollow, with an open doorway, windows, a flat roof and sometimes a porch.
    2. A gas station, with fuel: a gauge, an empty tank stops the car, and stations come often enough to reach.
    3. A shop.
 
