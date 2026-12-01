@@ -52,6 +52,10 @@ namespace ShortDrive
             }
         }
 
+        void OnEnable() => FuelPump.Said += Notice;
+
+        void OnDisable() => FuelPump.Said -= Notice;
+
         void OnDestroy()
         {
             if (disc != null) Destroy(disc);
@@ -337,6 +341,7 @@ namespace ShortDrive
             float y = h - top.yMax + h * 0.02f;
             Text(new Rect(0, y, Screen.width, h * 0.08f), $"{Mathf.Abs(car.SpeedKmh):0} km/h", h / 16);
             Text(new Rect(0, y + h * 0.075f, Screen.width, h * 0.05f), $"{car.Odometer / 1000f:0.0} km", h / 30);
+            DrawFuel(h, y);
 
             if (!touchControls)
             {
@@ -355,6 +360,22 @@ namespace ShortDrive
             Button(camera_, "VIEW", false, h / 34);
         }
 
+        // A gauge at the top left: a bar that shrinks and turns red when nearly empty, and the litres left.
+        void DrawFuel(float h, float y)
+        {
+            float width = h * 0.28f, bar = h * 0.02f;
+            var safe = Screen.safeArea;
+            float x = safe.xMin + h * 0.04f;
+            float share = car.FuelFraction;
+            var back = new Rect(x, y + h * 0.045f, width, bar);
+            if (disc == null) disc = Disc(128);
+            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            GUI.DrawTexture(back, Texture2D.whiteTexture);
+            GUI.color = share > 0.2f ? new Color(1f, 0.8f, 0.35f) : new Color(0.9f, 0.25f, 0.2f);
+            GUI.DrawTexture(new Rect(back.x, back.y, back.width * share, back.height), Texture2D.whiteTexture);
+            Text(new Rect(x, y, width, h * 0.045f), car.OutOfFuel ? "OUT OF FUEL" : $"FUEL  {car.Fuel:0} L", h / 36);
+        }
+
         void DrawWalking(float h)
         {
             // A dot in the middle, to aim at doors, the hood and the trunk.
@@ -364,7 +385,7 @@ namespace ShortDrive
             GUI.DrawTexture(new Rect((Screen.width - dot) / 2f, (h - dot) / 2f, dot, dot), disc);
 
             var aimed = walker.AimedPart;
-            string use = aimed == null ? null : $"{(aimed.IsOpen ? "close" : "open")} {aimed.Label}";
+            string use = aimed?.Prompt;
             if (!touchControls)
             {
                 string text = use == null ? "" : "E  " + use;

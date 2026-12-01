@@ -50,6 +50,12 @@ namespace ShortDrive
                 Openable best = parts.Aimed(ray, aimReach, out float nearest);
                 if (best != null && Hidden(ray, nearest, car.transform)) best = null;
                 if (best == null) nearest = aimReach;
+                foreach (var pump in FuelPump.All)
+                    if (pump.Hit(ray, out float far) && far < nearest && !Hidden(ray, far, pump.transform))
+                    {
+                        best = pump;
+                        nearest = far;
+                    }
                 var home = world.Home;
                 if (home == null || !home.gameObject.activeInHierarchy) return best;
                 foreach (var door in home.Doors)

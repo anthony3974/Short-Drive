@@ -30,10 +30,11 @@ namespace ShortDrive
             }
         }
 
-        public static void Build(Transform root, System.Random random, TileBuilder.Materials m)
+        public static void Build(Transform root, System.Random random, TileBuilder.Materials m, bool gasStation = false)
         {
-            float width = Range(random, 6f, 14f);       // along the road
-            float depth = Range(random, 5f, 10f);       // away from it
+            // A gas station's shop is small, to leave room in front of it for the pumps.
+            float width = gasStation ? Range(random, 7f, 10f) : Range(random, 6f, 14f);   // along the road
+            float depth = gasStation ? Range(random, 5f, 6.5f) : Range(random, 5f, 10f);  // away from it
             float height = Range(random, 2.8f, 3.6f);
 
             var outside = Pick(random, m.wall, m.wall, m.plaster, m.concrete, m.trim);
@@ -64,6 +65,12 @@ namespace ShortDrive
             Cube(root, "Roof", -depth / 2f - 0.4f, depth / 2f + 0.4f, height, height + 0.3f, -width / 2f - 0.4f,
                 width / 2f + 0.4f, roof, true);
 
+            if (gasStation)
+            {
+                Pumps(root, m, roof);
+                return;
+            }
+
             // Sometimes a porch roof over the door, held up by two posts.
             if (random.NextDouble() < 0.5)
             {
@@ -73,6 +80,27 @@ namespace ShortDrive
                 Cube(root, "Porch roof", x0, -depth / 2f, height - 0.35f, height - 0.1f, z0, z0 + span, roof, false);
                 foreach (float z in new[] { z0 + 0.1f, z0 + span - 0.1f })
                     Cube(root, "Post", x0, x0 + 0.15f, 0f, height - 0.35f, z - 0.075f, z + 0.075f, m.trim, true);
+            }
+        }
+
+        // A flat roof on four posts in front of the shop, with a pump on each side of its middle.
+        static void Pumps(Transform root, TileBuilder.Materials m, Material roof)
+        {
+            const float x0 = -12f, x1 = -6.5f, half = 4.5f, top = 4.4f;
+            Cube(root, "Canopy", x0 - 0.3f, x1 + 0.3f, top, top + 0.35f, -half - 0.3f, half + 0.3f, roof, false);
+            Cube(root, "Canopy trim", x0 - 0.3f, x1 + 0.3f, top - 0.2f, top, -half - 0.3f, half + 0.3f, m.trim, false);
+            Cube(root, "Forecourt", x0 - 0.3f, x1 + 0.3f, -0.3f, Floor, -half - 0.3f, half + 0.3f, m.concrete, true);
+            foreach (float x in new[] { x0, x1 - 0.3f })
+            foreach (float z in new[] { -half, half - 0.3f })
+                Cube(root, "Post", x, x + 0.3f, 0f, top, z, z + 0.3f, m.steel, true);
+
+            foreach (float z in new[] { -2f, 2f })
+            {
+                var pump = TileBuilder.Box(root, "Pump", new Vector3((x0 + x1) / 2f, 0.85f, z), new Vector3(0.6f, 1.7f, 1.0f),
+                    m.white, true);
+                pump.AddComponent<FuelPump>();
+                TileBuilder.Box(root, "Pump screen", new Vector3((x0 + x1) / 2f, 1.35f, z), new Vector3(0.62f, 0.3f, 0.7f),
+                    m.dark, false);
             }
         }
 

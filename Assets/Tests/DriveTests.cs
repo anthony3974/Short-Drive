@@ -70,6 +70,54 @@ namespace ShortDrive.Tests
             }
         }
 
+        // A gas station must always be near enough to reach on one tank (45 L, burning 5 L a km), with a margin.
+        [Test]
+        public void GasStationsAreCloseEnoughToReach()
+        {
+            foreach (int seed in new[] { 1, 2, 3, 4, 5, 6 })
+            {
+                var settings = ScriptableObject.CreateInstance<WorldSettings>();
+                settings.seed = seed;
+                var shape = new WorldShape(settings);
+                double last = 0.0;
+                for (long k = 1; k < 200; k++)
+                {
+                    var b = shape.BuildingAt(k);
+                    if (b.Kind != WorldShape.BuildingKind.GasStation) continue;
+                    double gap = b.Z - last;
+                    Assert.That(gap / 1000.0 * 5.0, Is.LessThan(45.0 * 0.6),
+                        $"Seed {seed}: {gap:0} m with no gas station before building {k}.");
+                    last = b.Z;
+                }
+                Assert.That(last, Is.GreaterThan(10000.0), $"Seed {seed} has gas stations all along.");
+                Assert.That(shape.BuildingAt(0).Kind, Is.EqualTo(WorldShape.BuildingKind.Home));
+                Object.DestroyImmediate(settings);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyTankStopsTheCarAndAPumpFillsIt()
+        {
+            yield return Load();
+            Assert.That(car.Fuel, Is.EqualTo(car.tankLitres).Within(0.01f), "Starts full.");
+            car.SetFuel(0.5f);
+            car.SetDrivingInput(1f, 0f, false);
+            float start = Time.fixedTime;
+            while (!car.OutOfFuel && Time.fixedTime - start < 60f) yield return new WaitForFixedUpdate();
+            Assert.That(car.OutOfFuel, "The tank runs dry as the car drives.");
+            start = Time.fixedTime;
+            while (car.SpeedKmh > 1f && Time.fixedTime - start < 40f) yield return new WaitForFixedUpdate();
+            Assert.That(car.SpeedKmh, Is.LessThan(1f), "With no fuel the car comes to a stop.");
+
+            var pump = new GameObject("Pump", typeof(BoxCollider)).AddComponent<FuelPump>();
+            pump.transform.position = car.transform.position + car.transform.right * 3f;
+            pump.Open();
+            yield return null;
+            Assert.That(car.Fuel, Is.EqualTo(car.tankLitres).Within(0.01f), "The pump fills the tank.");
+            Assert.That(pump.IsOpen, Is.False);
+            Object.Destroy(pump.gameObject);
+        }
+
         [UnityTest]
         public IEnumerator AcceleratesGently()
         {

@@ -41,6 +41,9 @@ Driving:
 
 The car's doors, hood and trunk swing shut on their own above 12 km/h.
 
+The tank holds 45 L and lasts about 9 km. An empty tank stops the car. Every third building along the road is a gas station:
+park within 12 m of a pump, get out, look at the pump and press the use button (E, X or the on-screen button) to fill up.
+
 ## Build for a phone
 
 With the editor closed:

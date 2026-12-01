@@ -10,6 +10,8 @@ namespace ShortDrive
         public abstract bool IsShut { get; }
         /// <summary>What it's called in a prompt.</summary>
         public abstract string Label { get; }
+        /// <summary>What pressing the use button does, as shown in a prompt.</summary>
+        public virtual string Prompt => $"{(IsOpen ? "close" : "open")} {Label}";
 
         public void Open() => IsOpen = true;
         public void Close() => IsOpen = false;

@@ -14,14 +14,21 @@ namespace ShortDrive
         /// <summary>Level ground round a building, then this much more to blend into the land.</summary>
         public const float PadRadius = 14f, PadBlend = 22f;
 
+        public enum BuildingKind { Home, Plain, GasStation }
+
+        /// <summary>Buildings come in groups of this many, and each group has exactly one gas station.</summary>
+        public const int GroupSize = 3;
+
         public readonly struct Building
         {
             public readonly long Index;
             public readonly double X, Z;
             public readonly int Side;       // -1 left of the road, 1 right
+            public readonly BuildingKind Kind;
 
-            public Building(long index, double x, double z, int side)
+            public Building(long index, double x, double z, int side, BuildingKind kind)
             {
+                Kind = kind;
                 Index = index;
                 X = x;
                 Z = z;
@@ -79,7 +86,21 @@ namespace ShortDrive
             int side = k == 0 || (h & 1024) != 0 ? 1 : -1;
             double slope = RoadSlope(z);
             double x = RoadX(z) + side * BuildingOffset * Math.Sqrt(1.0 + slope * slope);
-            return new Building(k, x, z, side);
+            return new Building(k, x, z, side, KindOf(k));
+        }
+
+        /// <summary>
+        /// One building in every group is a gas station, so there is always one within a few buildings. The home is
+        /// never one, and stands in the first group, which therefore has its station in one of the other two spots.
+        /// </summary>
+        public BuildingKind KindOf(long k)
+        {
+            if (k == 0) return BuildingKind.Home;
+            long group = (long)Math.Floor(k / (double)GroupSize);
+            int spot = (int)(k - group * GroupSize);
+            int station = (int)(Noise.Hash(s.seed + 71, group) % GroupSize);
+            if (group == 0 && station == 0) station = 1 + (int)(Noise.Hash(s.seed + 72, group) % (GroupSize - 1));
+            return spot == station ? BuildingKind.GasStation : BuildingKind.Plain;
         }
 
         public float Height(double x, double z)

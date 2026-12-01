@@ -35,6 +35,12 @@ namespace ShortDrive
         [Tooltip("Degrees per second they come back toward straight ahead.")]
         public float steerReturnRate = 120f;
 
+        [Header("Fuel")]
+        [Tooltip("Litres the tank holds. It starts full.")]
+        public float tankLitres = 45f;
+        [Tooltip("Litres burned for each kilometre driven, 5 is about 9 km from a full tank.")]
+        public float litresPerKm = 5f;
+
         [Header("Stability")]
         public float downforce = 40f;
         public Vector3 centerOfMass = new(0f, 0.36f, 0.05f);
@@ -57,10 +63,24 @@ namespace ShortDrive
         /// <summary>Forward speed; negative in reverse.</summary>
         public float SpeedKmh => body == null ? 0f : Vector3.Dot(body.linearVelocity, transform.forward) * 3.6f;
         public float Odometer { get; private set; }
+        public float Fuel { get; private set; } = -1f;
+        public float FuelFraction => Mathf.Clamp01(Fuel / tankLitres);
+        public bool OutOfFuel => Fuel <= 0f;
+
+        /// <summary>Pours fuel in, up to a full tank. Returns how many litres went in.</summary>
+        public float Refuel(float litres)
+        {
+            float added = Mathf.Clamp(litres, 0f, tankLitres - Fuel);
+            Fuel += added;
+            return added;
+        }
+
+        public void SetFuel(float litres) => Fuel = Mathf.Clamp(litres, 0f, tankLitres);
 
         void Awake()
         {
             body = GetComponent<Rigidbody>();
+            if (Fuel < 0f) Fuel = tankLitres;
             body.centerOfMass = centerOfMass;
             // More physics steps for the wheels at low speed, where they jitter most.
             wheels[0].ConfigureVehicleSubsteps(6f, 12, 8);
@@ -168,7 +188,11 @@ namespace ShortDrive
             }
 
             float speed = SpeedKmh;
-            Odometer += body.linearVelocity.magnitude * Time.fixedDeltaTime;
+            float moved = body.linearVelocity.magnitude * Time.fixedDeltaTime;
+            Odometer += moved;
+            if (!Parked) Fuel = Mathf.Max(0f, Fuel - moved * litresPerKm * 0.001f);
+            // An empty tank gives no power, and the engine drags the car to a stop.
+            if (OutOfFuel) throttle = 0f;
 
             float ratio = Mathf.Clamp01(Mathf.Abs(speed) / topSpeedKmh);
             float target = steer * Mathf.Lerp(maxSteerAngle, highSpeedSteerAngle, Mathf.Sqrt(ratio));
@@ -189,7 +213,7 @@ namespace ShortDrive
                 else if (throttle < 0f && speed > -reverseTopSpeedKmh)
                     drive = reverseAcceleration * throttle;
             }
-            else brake = Mathf.Abs(speed) < 3f ? brakeTorque * 0.5f : engineBrakeTorque;
+            else brake = Mathf.Abs(speed) < 3f ? brakeTorque * 0.5f : OutOfFuel ? brakeTorque * 0.3f : engineBrakeTorque;
 
             // The whole car's push, shared 40 front to 60 rear.
             float torque = body.mass * drive * wheels[0].radius;
