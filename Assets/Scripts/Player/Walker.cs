@@ -34,6 +34,8 @@ namespace ShortDrive
         Vector2 overrideMove;
 
         public bool OnFoot { get; private set; }
+        /// <summary>What's in the player's hands, if anything.</summary>
+        public ItemKind? Held { get; private set; }
         public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
         public Quaternion Look => Quaternion.Euler(pitch, yaw, 0f);
 
@@ -50,6 +52,12 @@ namespace ShortDrive
                 Openable best = parts.Aimed(ray, aimReach, out float nearest);
                 if (best != null && Hidden(ray, nearest, car.transform)) best = null;
                 if (best == null) nearest = aimReach;
+                foreach (var pickup in Pickup.All)
+                    if (pickup.Hit(ray, out float close) && close < nearest && !Hidden(ray, close, pickup.transform))
+                    {
+                        best = pickup;
+                        nearest = close;
+                    }
                 foreach (var pump in FuelPump.All)
                     if (pump.Hit(ray, out float far) && far < nearest && !Hidden(ray, far, pump.transform))
                     {
@@ -67,6 +75,59 @@ namespace ShortDrive
                     }
                 return best;
             }
+        }
+
+        /// <summary>Picks something up. False, with a message, if the hands are full.</summary>
+        public bool TakeInHand(ItemKind kind)
+        {
+            if (Held != null)
+            {
+                Notices.Say($"Your hands are full: put the {Held.Value.Name()} in the trunk first");
+                return false;
+            }
+            Held = kind;
+            Notices.Say($"Took the {kind.Name()}");
+            return true;
+        }
+
+        /// <summary>What the use button does when aimed at this: the trunk puts things in and takes them out.</summary>
+        public string PromptFor(Openable aimed)
+        {
+            if (aimed == parts.trunk && aimed.IsOpen)
+            {
+                if (Held != null) return $"put the {Held.Value.Name()} in the trunk";
+                if (parts.Stored.Count > 0) return $"take the {parts.Stored[^1].Name()} out of the trunk";
+            }
+            return aimed.Prompt;
+        }
+
+        /// <summary>Does what the use button does when aimed at this.</summary>
+        public void Use(Openable aimed)
+        {
+            if (aimed != parts.trunk || !aimed.IsOpen)
+            {
+                aimed.Toggle();
+                return;
+            }
+            // An open trunk takes what's in your hands, or gives something back, and shuts once it's empty-handed.
+            if (Held != null)
+            {
+                if (parts.Stored.Count >= parts.trunkCapacity)
+                {
+                    Notices.Say("The trunk is full");
+                    return;
+                }
+                parts.Stored.Add(Held.Value);
+                Notices.Say($"Put the {Held.Value.Name()} in the trunk");
+                Held = null;
+            }
+            else if (parts.Stored.Count > 0)
+            {
+                Held = parts.Stored[^1];
+                parts.Stored.RemoveAt(parts.Stored.Count - 1);
+                Notices.Say($"Took the {Held.Value.Name()} out of the trunk");
+            }
+            else aimed.Toggle();
         }
 
         // Whether anything solid, other than the thing itself, is in the way.

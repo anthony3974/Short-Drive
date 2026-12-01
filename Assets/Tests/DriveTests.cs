@@ -118,6 +118,41 @@ namespace ShortDrive.Tests
             Object.Destroy(pump.gameObject);
         }
 
+        [Test]
+        public void ShopsStandAlongTheRoad()
+        {
+            var settings = ScriptableObject.CreateInstance<WorldSettings>();
+            var shape = new WorldShape(settings);
+            int shops = 0;
+            for (long k = 1; k <= 100; k++) if (shape.BuildingAt(k).Kind == WorldShape.BuildingKind.Shop) shops++;
+            Assert.That(shops, Is.InRange(15, 50), "About two in five of the plain buildings are shops.");
+            Object.DestroyImmediate(settings);
+        }
+
+        [UnityTest]
+        public IEnumerator FoodGoesFromTheShelfToTheTrunkAndBack()
+        {
+            yield return Load();
+            var walker = world.walker;
+            var parts = car.GetComponent<CarParts>();
+            parts.trunk.Open();
+            walker.Use(parts.trunk);
+            Assert.That(parts.trunk.IsOpen, Is.False, "With nothing to move, use shuts the trunk.");
+            var item = Pickup.Make(car.transform, Vector3.up * 5f, ItemKind.Water, 999, 1, world.materials);
+            walker.TakeInHand(ItemKind.Water);
+            Object.Destroy(item.gameObject);
+            Assert.That(walker.Held, Is.EqualTo(ItemKind.Water));
+            Assert.That(walker.TakeInHand(ItemKind.Food), Is.False, "Hands are full.");
+
+            parts.trunk.Open();
+            walker.Use(parts.trunk);
+            Assert.That(walker.Held, Is.Null);
+            Assert.That(parts.Count(ItemKind.Water), Is.EqualTo(1), "The bottle is in the trunk.");
+            walker.Use(parts.trunk);
+            Assert.That(walker.Held, Is.EqualTo(ItemKind.Water), "And can be taken out again.");
+            Assert.That(parts.Stored, Is.Empty);
+        }
+
         [UnityTest]
         public IEnumerator AcceleratesGently()
         {

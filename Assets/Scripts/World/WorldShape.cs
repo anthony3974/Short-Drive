@@ -14,7 +14,7 @@ namespace ShortDrive
         /// <summary>Level ground round a building, then this much more to blend into the land.</summary>
         public const float PadRadius = 14f, PadBlend = 22f;
 
-        public enum BuildingKind { Home, Plain, GasStation }
+        public enum BuildingKind { Home, Plain, GasStation, Shop }
 
         /// <summary>Buildings come in groups of this many, and each group has exactly one gas station.</summary>
         public const int GroupSize = 3;
@@ -100,7 +100,9 @@ namespace ShortDrive
             int spot = (int)(k - group * GroupSize);
             int station = (int)(Noise.Hash(s.seed + 71, group) % GroupSize);
             if (group == 0 && station == 0) station = 1 + (int)(Noise.Hash(s.seed + 72, group) % (GroupSize - 1));
-            return spot == station ? BuildingKind.GasStation : BuildingKind.Plain;
+            if (spot == station) return BuildingKind.GasStation;
+            // Roughly two in five of the rest are shops, with a little food and water left inside.
+            return Noise.Hash(s.seed + 73, k) % 5 < 2 ? BuildingKind.Shop : BuildingKind.Plain;
         }
 
         public float Height(double x, double z)

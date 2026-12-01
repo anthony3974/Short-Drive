@@ -187,11 +187,12 @@ namespace ShortDrive
             }
         }
 
-        // Generated meshes aren't freed with their objects. Buildings use Unity's shared cube, which must stay.
+        // Generated meshes aren't freed with their objects. Buildings and items use Unity's shared cube and cylinder, which must stay.
         static void Dispose(GameObject piece)
         {
             foreach (var filter in piece.GetComponentsInChildren<MeshFilter>())
-                if (filter.sharedMesh != null && filter.sharedMesh.name != "Cube") Destroy(filter.sharedMesh);
+                if (filter.sharedMesh != null && filter.sharedMesh.name != "Cube" &&
+                    filter.sharedMesh.name != "Cylinder") Destroy(filter.sharedMesh);
             piece.SetActive(false);
             Destroy(piece);
         }

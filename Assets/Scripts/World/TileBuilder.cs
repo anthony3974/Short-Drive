@@ -229,7 +229,7 @@ namespace ShortDrive
                 root.localPosition = new Vector3((float)(b.X - x0), shape.RoadHeight(b.Z), (float)(b.Z - z0));
                 // Local -X faces the road.
                 root.localRotation = Quaternion.Euler(0f, b.Side > 0 ? 0f : 180f, 0f);
-                RoadsideBuilding.Build(root, random, materials, b.Kind == WorldShape.BuildingKind.GasStation);
+                RoadsideBuilding.Build(root, random, materials, b.Kind, k);
             }
         }
 

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -13,8 +12,6 @@ namespace ShortDrive
         public const float CarReach = 12f;
 
         public static readonly List<FuelPump> All = new();
-        /// <summary>What to tell the player.</summary>
-        public static event Action<string> Said;
 
         public override bool IsShut => true;
         public override string Label => "pump";
@@ -44,11 +41,11 @@ namespace ShortDrive
             if (car == null) return;
             if ((car.transform.position - transform.position).magnitude > CarReach)
             {
-                Said?.Invoke("Park the car closer to the pump");
+                Notices.Say("Park the car closer to the pump");
                 return;
             }
             float added = car.Refuel(car.tankLitres);
-            Said?.Invoke(added < 0.5f ? "The tank is already full" : $"Filled the tank with {added:0} L");
+            Notices.Say(added < 0.5f ? "The tank is already full" : $"Filled the tank with {added:0} L");
         }
     }
 }

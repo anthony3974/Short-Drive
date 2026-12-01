@@ -52,9 +52,9 @@ namespace ShortDrive
             }
         }
 
-        void OnEnable() => FuelPump.Said += Notice;
+        void OnEnable() => Notices.Said += Notice;
 
-        void OnDisable() => FuelPump.Said -= Notice;
+        void OnDisable() => Notices.Said -= Notice;
 
         void OnDestroy()
         {
@@ -273,7 +273,7 @@ namespace ShortDrive
             Look = look;
             Run = run;
 
-            if (partPressed && aimed != null && PartTap()) aimed.Toggle();
+            if (partPressed && aimed != null && PartTap()) walker.Use(aimed);
             if (doorPressed && walker.CanGetIn && DoorTap())
             {
                 walker.GetIn();
@@ -376,6 +376,20 @@ namespace ShortDrive
             Text(new Rect(x, y, width, h * 0.045f), car.OutOfFuel ? "OUT OF FUEL" : $"FUEL  {car.Fuel:0} L", h / 36);
         }
 
+        // What's in your hands and in the trunk, at the top left.
+        void DrawCarrying(float h)
+        {
+            var safe = Screen.safeArea;
+            var area = new Rect(safe.xMin + h * 0.04f, h - safe.yMax + h * 0.02f, h * 0.7f, h * 0.045f);
+            string held = walker.Held == null ? "nothing" : $"a {walker.Held.Value.Name()}";
+            label.alignment = TextAnchor.MiddleLeft;
+            Text(area, $"Holding {held}", h / 36);
+            area.y += h * 0.045f;
+            Text(area, $"Trunk: {walker.parts.Count(ItemKind.Food)} food, {walker.parts.Count(ItemKind.Water)} water",
+                h / 36);
+            label.alignment = TextAnchor.MiddleCenter;
+        }
+
         void DrawWalking(float h)
         {
             // A dot in the middle, to aim at doors, the hood and the trunk.
@@ -384,8 +398,9 @@ namespace ShortDrive
             float dot = h * 0.008f;
             GUI.DrawTexture(new Rect((Screen.width - dot) / 2f, (h - dot) / 2f, dot, dot), disc);
 
+            DrawCarrying(h);
             var aimed = walker.AimedPart;
-            string use = aimed?.Prompt;
+            string use = aimed == null ? null : walker.PromptFor(aimed);
             if (!touchControls)
             {
                 string text = use == null ? "" : "E  " + use;

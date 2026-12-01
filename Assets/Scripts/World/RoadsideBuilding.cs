@@ -30,11 +30,13 @@ namespace ShortDrive
             }
         }
 
-        public static void Build(Transform root, System.Random random, TileBuilder.Materials m, bool gasStation = false)
+        public static void Build(Transform root, System.Random random, TileBuilder.Materials m,
+            WorldShape.BuildingKind kind, long index)
         {
+            bool gasStation = kind == WorldShape.BuildingKind.GasStation, shop = kind == WorldShape.BuildingKind.Shop;
             // A gas station's shop is small, to leave room in front of it for the pumps.
-            float width = gasStation ? Range(random, 7f, 10f) : Range(random, 6f, 14f);   // along the road
-            float depth = gasStation ? Range(random, 5f, 6.5f) : Range(random, 5f, 10f);  // away from it
+            float width = gasStation ? Range(random, 7f, 10f) : shop ? Range(random, 8f, 12f) : Range(random, 6f, 14f);   // along the road
+            float depth = gasStation ? Range(random, 5f, 6.5f) : shop ? Range(random, 6f, 8f) : Range(random, 5f, 10f);  // away from it
             float height = Range(random, 2.8f, 3.6f);
 
             var outside = Pick(random, m.wall, m.wall, m.plaster, m.concrete, m.trim);
@@ -70,6 +72,7 @@ namespace ShortDrive
                 Pumps(root, m, roof);
                 return;
             }
+            if (shop) Shelves(root, random, m, width, depth, index);
 
             // Sometimes a porch roof over the door, held up by two posts.
             if (random.NextDouble() < 0.5)
@@ -81,6 +84,34 @@ namespace ShortDrive
                 foreach (float z in new[] { z0 + 0.1f, z0 + span - 0.1f })
                     Cube(root, "Post", x0, x0 + 0.15f, 0f, height - 0.35f, z - 0.075f, z + 0.075f, m.trim, true);
             }
+        }
+
+        // Left empty and dusty: shelves along the far wall and a counter, with a few tins and bottles still on them.
+        static void Shelves(Transform root, System.Random random, TileBuilder.Materials m, float width, float depth,
+            long index)
+        {
+            float back = depth / 2f - Thick, front = back - 0.5f, from = -width / 2f + Thick + 0.4f, to = width / 2f - Thick - 0.4f;
+            foreach (float z in new[] { from, to - 0.05f })
+                Cube(root, "Shelf post", front, back, 0f, 2f, z, z + 0.05f, m.steel, true);
+            int spots = Mathf.FloorToInt((to - from) / 0.5f);
+            float[] boards = { 0.4f, 0.95f, 1.5f };
+            for (int b = 0; b < boards.Length; b++)
+            {
+                Cube(root, "Shelf", front, back, boards[b], boards[b] + 0.04f, from, to, m.wood, true);
+                for (int i = 0; i < spots; i++)
+                {
+                    // Every spot draws from the stream whether or not it holds anything, so the rest don't move.
+                    bool has = random.NextDouble() < 0.22;
+                    var kind = random.NextDouble() < 0.6 ? ItemKind.Food : ItemKind.Water;
+                    float z = from + (i + 0.5f) * (to - from) / spots;
+                    if (has)
+                        Pickup.Make(root, new Vector3((front + back) / 2f, boards[b] + 0.04f, z), kind, index,
+                            b * 100 + i, m);
+                }
+            }
+            // A counter by the door side, an empty till on top.
+            Cube(root, "Counter", -depth / 2f + 1.2f, -depth / 2f + 2.0f, 0f, 1f, -1.5f, 1.5f, m.wood, true);
+            Cube(root, "Till", -depth / 2f + 1.4f, -depth / 2f + 1.8f, 1f, 1.2f, -0.3f, 0.3f, m.dark, false);
         }
 
         // A flat roof on four posts in front of the shop, with a pump on each side of its middle.

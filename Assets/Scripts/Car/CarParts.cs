@@ -8,6 +8,18 @@ namespace ShortDrive
     {
         public CarPart driverDoor, passengerDoor, rearLeftDoor, rearRightDoor, hood, trunk;
         public float shutAboveKmh = 12f;
+        [Tooltip("How many things the trunk holds.")]
+        public int trunkCapacity = 12;
+
+        /// <summary>What's in the trunk, the last put in on the end.</summary>
+        public readonly System.Collections.Generic.List<ItemKind> Stored = new();
+
+        public int Count(ItemKind kind)
+        {
+            int n = 0;
+            foreach (var item in Stored) if (item == kind) n++;
+            return n;
+        }
 
         // How far behind the car's solid middle a part may be and still be picked: its panels stand just proud of it.
         const float Leeway = 0.3f;

@@ -72,6 +72,7 @@ namespace ShortDrive
             Furniture(house, m);
             Shelving(house, m);
             Driveway(house, m, shape, building);
+            Supplies(root.transform, m);
             house.Finish();
             roof.Finish();
 
@@ -260,6 +261,21 @@ namespace ShortDrive
             }
             foreach (float height in new[] { 0.3f, 0.85f, 1.4f, 1.95f })
                 b.Box(from, to, back, front, height, height + 0.04f, _ => m.wood, true);
+        }
+
+        // A little food and water to start with: on the kitchen counter and the garage shelves.
+        static void Supplies(Transform root, TileBuilder.Materials m)
+        {
+            const float shelfY = North + Outer + 0.27f;
+            var items = new (float x, float y, float up, ItemKind kind)[]
+            {
+                (6.3f, 5.65f, Floor + 0.9f, ItemKind.Food), (6.3f, 7.25f, Floor + 0.9f, ItemKind.Water),
+                (1.2f, shelfY, 0.89f, ItemKind.Water), (2.0f, shelfY, 0.89f, ItemKind.Food),
+                (3.1f, shelfY, 1.44f, ItemKind.Food), (4.4f, shelfY, 1.44f, ItemKind.Water),
+                (5.2f, shelfY, 0.34f, ItemKind.Water),
+            };
+            for (int i = 0; i < items.Length; i++)
+                Pickup.Make(root, Home.Local(items[i].x, items[i].y, items[i].up), items[i].kind, 0, i, m);
         }
 
         // ---------------------------------------------------------------- furniture
