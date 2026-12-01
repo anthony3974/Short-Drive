@@ -62,6 +62,17 @@ blender -b --factory-startup -P Assets/Car/Models/build_car.py -- --render /tmp/
 
 If you add, remove or rename a part, run **Short Drive > Set Up Project** too.
 
+## Change the icon
+
+`Tools/make_icon.py` renders the car on a desert road into `Assets/Icon`. It builds the car from the script above, so
+run it again after changing the car's shape:
+
+```bash
+blender -b --factory-startup -P Tools/make_icon.py
+```
+
+Building the APK, or **Short Drive > Set Up Project**, puts the pictures into the player settings.
+
 ## Tune the world
 
 Select `Assets/World/WorldSettings.asset` and change values while the game is playing. The world rebuilds around you,
