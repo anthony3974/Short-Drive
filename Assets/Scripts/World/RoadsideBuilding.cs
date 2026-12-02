@@ -43,7 +43,8 @@ namespace ShortDrive
             var roof = Pick(random, m.roof, m.steel, m.dark, m.concrete);
 
             // Floor, sticking out a little so the door has a step.
-            Cube(root, "Floor", -depth / 2f - 0.5f, depth / 2f, -0.3f, Floor, -width / 2f, width / 2f, m.concrete, true);
+            Cube(root, "Floor", -depth / 2f - 0.5f, depth / 2f - 0.02f, -0.3f, Floor, -width / 2f + 0.02f, width / 2f - 0.02f,
+                m.concrete, true);
 
             // The road-side wall has the doorway, away from the middle by up to a third of the width.
             float doorAt = Range(random, -width / 3f, width / 3f);
@@ -74,11 +75,7 @@ namespace ShortDrive
                 Furnish(root, random, m, kind, width, depth, doorAt, index);
                 Exterior(root, random, m, width, depth, doorAt);
                 RoofThings(root, random, m, width, depth, height);
-                // A toilet in the back corner, for stopping at.
-                Cube(root, "Toilet", depth / 2f - Thick - 0.7f, depth / 2f - Thick - 0.3f, 0f, 0.4f, width / 2f - Thick - 0.9f,
-                    width / 2f - Thick - 0.3f, m.white, true);
-                Toilet.Make(root, new Vector3(depth / 2f - Thick - 0.6f, 0.4f, width / 2f - Thick - 0.6f),
-                    new Vector3(1.2f, 1f, 1.4f));
+                Restroom(root, m, width, depth, height);
                 return;
             }
             if (shop)
@@ -260,7 +257,7 @@ namespace ShortDrive
                 // The counter, the shelves behind it and the toilet corner are already there.
                 room.Take(room.X0 + 0.95f, room.X0 + 2.1f, -1.7f, 1.7f);
                 if (shop) room.Take(room.X1 - 0.65f, room.X1, room.Z0, room.Z1);
-                if (gas) room.Take(room.X1 - 1.3f, room.X1, room.Z1 - 1.8f, room.Z1);
+                if (gas) room.Take(room.X1 - 3.1f, room.X1, room.Z1 - 2.3f, room.Z1);
                 walls = shop ? new[] { 1, 2 } : new[] { 0, 1, 2 };
                 // A cold cabinet, a sales shelf with a little still on it, and crates.
                 if (room.Find(random, 1.1f, 0.7f, walls, out var fridge))
@@ -401,11 +398,11 @@ namespace ShortDrive
         static void Fridge(Transform root, TileBuilder.Materials m, Spot s)
         {
             s.Box(root, "Fridge", -0.5f, 0.5f, 0f, 0.7f, 0f, 1.9f, m.white);
-            s.Box(root, "Fridge glass", -0.42f, 0.42f, 0.7f, 0.72f, 0.1f, 1.8f, m.glass, false);
-            foreach (float y in new[] { 0.5f, 0.95f, 1.4f })
-                s.Box(root, "Fridge shelf", -0.42f, 0.42f, 0.1f, 0.7f, y, y + 0.02f, m.steel, false);
-            s.Box(root, "Fridge handle", 0.36f, 0.4f, 0.72f, 0.77f, 0.7f, 1.3f, m.steel, false);
-            s.Box(root, "Fridge sign", -0.4f, 0.4f, 0f, 0.72f, 1.9f, 1.98f, m.roof, false);
+            // Doors on the front, proud of the body so nothing sits flush with it.
+            s.Box(root, "Fridge door top", -0.45f, 0.45f, 0.7f, 0.74f, 1.3f, 1.82f, m.trim, false);
+            s.Box(root, "Fridge door bottom", -0.45f, 0.45f, 0.7f, 0.74f, 0.08f, 1.26f, m.trim, false);
+            s.Box(root, "Fridge handle", 0.34f, 0.38f, 0.74f, 0.79f, 0.7f, 1.2f, m.steel, false);
+            s.Box(root, "Fridge sign", -0.4f, 0.4f, 0.05f, 0.65f, 1.9f, 1.98f, m.roof, false);
         }
 
         // A free-standing rack of shelves against a wall, with the odd tin or bottle still on it.
@@ -427,6 +424,48 @@ namespace ShortDrive
                     if (has) Pickup.Make(root, s.Point(a, 0.24f, y + 0.03f), kind, index, spot, m);
                 }
             }
+        }
+
+        // A small tiled room in the back corner, walled off, with a doorway, a proper toilet, a sink and a mirror.
+        static void Restroom(Transform root, TileBuilder.Materials m, float width, float depth, float height)
+        {
+            const float size = 2.2f, thin = 0.1f, door = 0.9f, doorTop = 2.1f;
+            float x1 = depth / 2f - Thick, z1 = width / 2f - Thick;
+            float xs = x1 - size, zs = z1 - size, top = height - 0.1f;
+
+            // Tiles on the floor, and the two walls that close the room in. The doorway is in the one facing the road.
+            Cube(root, "Restroom floor", xs, x1, Floor, Floor + 0.01f, zs, z1, m.tile, false);
+            float gapFrom = z1 - 0.3f - door, gapTo = z1 - 0.3f;
+            Cube(root, "Restroom wall", xs, x1, 0f, top, zs, zs + thin, m.plaster, true);
+            Cube(root, "Restroom wall", xs, xs + thin, 0f, top, zs, gapFrom, m.plaster, true);
+            Cube(root, "Restroom wall", xs, xs + thin, 0f, top, gapTo, z1, m.plaster, true);
+            Cube(root, "Restroom lintel", xs, xs + thin, doorTop, top, gapFrom, gapTo, m.plaster, true);
+            foreach (float z in new[] { gapFrom, gapTo - 0.05f })
+                Cube(root, "Restroom door frame", xs - 0.03f, xs + thin + 0.03f, 0f, doorTop, z, z + 0.05f, m.trim, false);
+            Cube(root, "Restroom door frame", xs - 0.03f, xs + thin + 0.03f, doorTop - 0.05f, doorTop, gapFrom, gapTo,
+                m.trim, false);
+
+            // The toilet against the back wall: pedestal, bowl, seat, cistern and a lid standing against it.
+            var wc = new Spot(0, x1, zs + 0.65f);
+            wc.Box(root, "Toilet pedestal", -0.12f, 0.12f, 0.12f, 0.45f, 0f, 0.35f, m.white);
+            wc.Box(root, "Toilet bowl", -0.2f, 0.2f, 0.15f, 0.68f, 0.33f, 0.42f, m.white, false);
+            wc.Box(root, "Toilet seat", -0.19f, 0.19f, 0.2f, 0.66f, 0.42f, 0.45f, m.trim, false);
+            wc.Box(root, "Toilet cistern", -0.22f, 0.22f, 0.01f, 0.2f, 0.4f, 0.88f, m.white);
+            wc.Box(root, "Toilet lid", -0.17f, 0.17f, 0.2f, 0.23f, 0.45f, 0.86f, m.trim, false);
+            wc.Box(root, "Flush button", -0.04f, 0.04f, 0.1f, 0.14f, 0.88f, 0.92f, m.steel, false);
+            wc.Box(root, "Toilet paper", 0.34f, 0.42f, 0.02f, 0.12f, 0.6f, 0.74f, m.white, false);
+            Toilet.Make(root, wc.Point(0f, 0.4f, 0.4f), new Vector3(1f, 1f, 0.9f));
+
+            // A sink in the other corner with a tap, and a mirror on the wall over it.
+            var sink = new Spot(0, x1, z1 - 0.5f);
+            sink.Box(root, "Sink pedestal", -0.06f, 0.06f, 0.1f, 0.25f, 0f, 0.75f, m.white);
+            sink.Box(root, "Sink basin", -0.26f, 0.26f, 0.005f, 0.45f, 0.75f, 0.9f, m.white);
+            sink.Box(root, "Sink water", -0.2f, 0.2f, 0.06f, 0.4f, 0.895f, 0.9f, m.tile, false);
+            sink.Box(root, "Tap", -0.02f, 0.02f, 0.03f, 0.12f, 0.9f, 0.98f, m.steel, false);
+            sink.Box(root, "Mirror frame", -0.3f, 0.3f, 0.005f, 0.02f, 1.17f, 1.95f, m.trim, false);
+            sink.Box(root, "Mirror", -0.26f, 0.26f, 0.02f, 0.03f, 1.21f, 1.91f, m.glass, false);
+            // A bin by the door, and a stripe of darker tile along the wall.
+            sink.Round(root, "Bin", -1.25f, 0.2f, 0f, 0.4f, 0.14f, m.dark);
         }
 
         // A board over the door saying what the place was.
