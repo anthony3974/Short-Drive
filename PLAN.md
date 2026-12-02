@@ -47,6 +47,49 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 12. Weather, day and night.
 13. Branching roads.
 
+## Multiplayer (Co-op, Same Car)
+Planning only; nothing here is built. Two phones, one car: both players sit in the same real car on a family drive, so they
+share one virtual car in The Short Drive. It stays soothing, with no competing and nothing to lose.
+
+- **Architecture:** host-authoritative. One phone (the host) runs the real vehicle physics, the world and the save. The second
+  phone (the client) receives the car's state and renders it. No dedicated server is needed. The car is already one `Rigidbody`
+  on four `WheelCollider`s (`CarController`), so the host keeps it as is and the client gets a copy with no physics running.
+- **Connectivity:** local networking over the same wifi or a phone hotspot, with no internet required. The client finds the host by
+  LAN discovery (the host broadcasts, the client lists what it hears) and, as a fallback for networks that block broadcasts, a
+  short join code that is the host's address (for example the last digits of its IP, shown on the host's screen).
+- **Library:** compare three, and take the simplest for a local host/client on Android.
+  - *Mirror:* has LAN discovery built in (`NetworkDiscovery`), a UDP transport (KCP) that needs no online service, and
+    `NetworkTransform` with built-in interpolation. Mature and widely used on Android.
+  - *Netcode for GameObjects:* Unity's own, and it works on Unity 6. It runs over Unity Transport, but has no LAN discovery, so
+    we'd write that ourselves. More set-up aimed at online services we don't need.
+  - *Fish-Net:* fast, with a lot of features (prediction, an optional LAN discovery add-on). More than this needs, and it has a smaller community.
+  - **Recommendation: Mirror.** It's the least work to get a host and client talking over a LAN, since discovery and
+    interpolation are included. Revisit only if it gives trouble on Android.
+- **Sync:** the host sends the car's position, rotation and velocity at a fixed rate (about 20 to 30 times a second). The client
+  interpolates between the last updates, and extrapolates a little from the velocity if one is late, so motion is smooth. Physics
+  runs on the host only: on the client the car's `Rigidbody` is kinematic and its wheel colliders are off. Wheel spin, steering
+  angle and the engine sound's rpm are sent too, so the wheels, the steering wheel and the sound look right.
+- **Roles (open question):** options to choose from.
+  - (a) *Passenger:* the client rides along and looks around, with no controls. Simplest, and nothing can go wrong with input.
+  - (b) *Shared controls:* one player steers, and the other has the gas and brake. The client sends its input to the host, which
+    feeds it into `CarController` through `SetDrivingInput`, the same way touch input does now.
+  - (c) *Swappable roles:* either player can hand over steering or the pedals at any time, such as with a button.
+  - Suggestion: build (a) first, since it needs only one-way sync, then add (b) and (c) on top of the input path.
+- **Milestones:**
+  1. Two phones connect and see the same car. The host starts a game, the client finds it, and the car shows on both.
+  2. The client sees smooth motion: interpolation tuned until the car doesn't jitter at driving speed.
+  3. The client sends input, if shared controls are chosen (role (b) or (c)).
+  4. Handle disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
+  5. Test on a real drive, with two phones in a moving car.
+- **Risks:**
+  - *Physics jitter:* the client shows the car late and in steps. Mitigate with interpolation and a little extrapolation,
+    and by sending state in `FixedUpdate` on the host.
+  - *Wifi drops:* a phone hotspot in a moving car can lag or disconnect. The game has to cope with a missing client without
+    stopping, and rejoining has to be quick.
+  - *Battery drain on the host:* it runs the physics, the world and the network, with the screen on. Keep the send rate low,
+    and check heat and battery on a long drive. Hotspot use drains it too.
+  - *Input lag in shared controls:* steering or braking arrives late. Test it on a real drive before settling on (b) or (c).
+
 ## To decide
 - How buildings are chosen (step 8). Proposal: each building spot picks a type from the world seed, with weighted
   chances and a guaranteed gas station in every group of a few spots. Driving back then shows the same buildings.
