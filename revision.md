@@ -84,4 +84,4 @@ Working log for the current round of changes, kept up to date in case a session 
 - [x] 5 Cash register
 - [x] 6 Screen haze
 - [x] 7 Render check of buildings
-- [x] Commit (no push); README and TESTING updated
+- [x] Commit (no push); README updated; new hand tests in PLAN.md (TESTING.md removed at the user's request)

@@ -50,3 +50,12 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 ## To decide
 - How buildings are chosen (step 8). Proposal: each building spot picks a type from the world seed, with weighted
   chances and a guaranteed gas station in every group of a few spots. Driving back then shows the same buildings.
+
+## Hand tests to try
+New checks only; the earlier ones are done and are tracked in the test-list artifact.
+- [ ] With the trunk open, **F** puts what you hold in it or takes the last thing out, and **E** shuts it with food inside.
+- [ ] Looking through the windscreen from the driver's seat, the sky is clear, with no grey haze.
+- [ ] Shop and gas station counters have a till: **E** slides the drawer out and in. Every item on a shelf can be taken.
+- [ ] Mirrors, sinks and the shower door don't shimmer or show stripes as you move.
+- [ ] Washrooms have no grainy dark haze round the mirror, window or corners.
+- [ ] In the driver's view, the steering wheel turns with the front wheels (clockwise for a right turn) and comes back to centre.
