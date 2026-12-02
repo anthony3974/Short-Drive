@@ -52,6 +52,9 @@ toilet, at home or in a gas station, and press the use button to go.
 
 To fill up, park within 12 m of a pump, get out, look at it and press the use button (E, X or the on-screen button).
 
+The sound is made up in code (`CarSound`), with no sound files: an engine that revs through four gears and stops with an empty
+tank, tyre noise that grows with speed, and a soft wind.
+
 ## Build for a phone
 
 With the editor closed:

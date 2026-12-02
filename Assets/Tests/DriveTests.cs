@@ -118,6 +118,27 @@ namespace ShortDrive.Tests
             Object.Destroy(pump.gameObject);
         }
 
+        [UnityTest]
+        public IEnumerator EngineNoteRisesWithSpeedAndStopsWithoutFuel()
+        {
+            yield return Load();
+            var sound = car.GetComponent<CarSound>();
+            Assert.That(sound, Is.Not.Null);
+            yield return new WaitForSeconds(1f);
+            float idle = sound.EnginePitch;
+            Assert.That(sound.EngineVolume, Is.GreaterThan(0.05f), "Running at the wheel.");
+
+            car.SetDrivingInput(1f, 0f, false);
+            float start = Time.fixedTime;
+            while (car.SpeedKmh < 60f && Time.fixedTime - start < 30f) yield return new WaitForFixedUpdate();
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(sound.EnginePitch, Is.GreaterThan(idle + 0.1f), "Revs climb with speed.");
+
+            car.SetFuel(0f);
+            yield return new WaitForSeconds(2f);
+            Assert.That(sound.EngineVolume, Is.LessThan(0.02f), "No fuel, no engine.");
+        }
+
         [Test]
         public void ShopsStandAlongTheRoad()
         {

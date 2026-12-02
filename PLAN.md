@@ -37,7 +37,7 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
       4. ✅ Some starting food at home, in the kitchen or on the garage shelves, so the first trip has something to eat and drink.
 
 ## Later, if driving is fun
-9. Engine and road sound.
+9. ✅ Engine and road sound, made up in code: an engine hum that climbs through four gears, tyre noise and a soft wind.
 10. Car parts that break.
 11. ✅ Food, water and bathroom breaks. A food meter and a separate water meter, each draining slowly as you drive, and a
     need for the bathroom that builds up too. Eating fills the food meter and drinking fills the water meter, so the shop

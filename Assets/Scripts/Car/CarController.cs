@@ -81,6 +81,7 @@ namespace ShortDrive
         {
             body = GetComponent<Rigidbody>();
             if (Fuel < 0f) Fuel = tankLitres;
+            if (GetComponent<CarSound>() == null) gameObject.AddComponent<CarSound>();
             body.centerOfMass = centerOfMass;
             // More physics steps for the wheels at low speed, where they jitter most.
             wheels[0].ConfigureVehicleSubsteps(6f, 12, 8);
