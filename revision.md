@@ -71,7 +71,9 @@ Working log for the current round of changes, kept up to date in case a session 
 
 - Detector and audit now clean: every flagged edge fixed (shelf posts, parapets, register, drawer, restroom walls, bed,
   posters, house shelves, shower pane/handles). `Tools/run-tests.sh` full suite: 30 passed, 0 failed, 1 skipped.
-- SSAO left alone: with `NO_SSAO=1` the flicker counts were about the same (679 vs 646, 305, 265), so it is not the cause.
+- WASHROOM HAZE (user report, round 4): it was PC ambient occlusion (SSAO, 1 sample): grainy dark halos round mirrors, frames
+  and corners. Turned off in `PC_Renderer.asset` (`m_Active: 0`); phone pipeline never had it. Verified in pictures.
+- SSAO is not the cause of the flicker: with `NO_SSAO=1` the flicker counts were about the same (679 vs 646, 305, 265), so it is not the cause.
 
 ## Status
 
