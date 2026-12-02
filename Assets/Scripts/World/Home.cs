@@ -23,11 +23,11 @@ namespace ShortDrive
         /// <summary>Where the wall between the garage and the living room starts, in plan Y.</summary>
         public const float GarageEnd = 4.6f;
 
-        public HouseDoor frontDoor, garageSideDoor, bathroomDoor, bedroomDoor;
+        public HouseDoor frontDoor, garageSideDoor, bathroomDoor, bedroomDoor, showerDoor;
 
         HouseDoor[] doors;
         public IReadOnlyList<HouseDoor> Doors =>
-            doors ??= new[] { frontDoor, garageSideDoor, bathroomDoor, bedroomDoor };
+            doors ??= new[] { frontDoor, garageSideDoor, bathroomDoor, bedroomDoor, showerDoor };
 
         /// <summary>A place in the plan, in the house's own space.</summary>
         public static Vector3 Local(float x, float y, float up = 0f) =>

@@ -70,6 +70,10 @@ namespace ShortDrive
             if (gasStation)
             {
                 Pumps(root, m, roof);
+                Signboard(root, m, depth, doorAt, height);
+                Furnish(root, random, m, kind, width, depth, doorAt, index);
+                Exterior(root, random, m, width, depth, doorAt);
+                RoofThings(root, random, m, width, depth, height);
                 // A toilet in the back corner, for stopping at.
                 Cube(root, "Toilet", depth / 2f - Thick - 0.7f, depth / 2f - Thick - 0.3f, 0f, 0.4f, width / 2f - Thick - 0.9f,
                     width / 2f - Thick - 0.3f, m.white, true);
@@ -77,7 +81,11 @@ namespace ShortDrive
                     new Vector3(1.2f, 1f, 1.4f));
                 return;
             }
-            if (shop) Shelves(root, random, m, width, depth, index);
+            if (shop)
+            {
+                Shelves(root, random, m, width, depth, index);
+                Signboard(root, m, depth, doorAt, height);
+            }
 
             // Sometimes a porch roof over the door, held up by two posts.
             if (random.NextDouble() < 0.5)
@@ -89,6 +97,10 @@ namespace ShortDrive
                 foreach (float z in new[] { z0 + 0.1f, z0 + span - 0.1f })
                     Cube(root, "Post", x0, x0 + 0.15f, 0f, height - 0.35f, z - 0.075f, z + 0.075f, m.trim, true);
             }
+
+            Furnish(root, random, m, kind, width, depth, doorAt, index);
+            Exterior(root, random, m, width, depth, doorAt);
+            RoofThings(root, random, m, width, depth, height);
         }
 
         // Left empty and dusty: shelves along the far wall and a counter, with a few tins and bottles still on them.
@@ -106,7 +118,7 @@ namespace ShortDrive
                 for (int i = 0; i < spots; i++)
                 {
                     // Every spot draws from the stream whether or not it holds anything, so the rest don't move.
-                    bool has = random.NextDouble() < 0.22;
+                    bool has = random.NextDouble() < 0.32;
                     var kind = random.NextDouble() < 0.6 ? ItemKind.Food : ItemKind.Water;
                     float z = from + (i + 0.5f) * (to - from) / spots;
                     if (has)
@@ -117,6 +129,394 @@ namespace ShortDrive
             // A counter by the door side, an empty till on top.
             Cube(root, "Counter", -depth / 2f + 1.2f, -depth / 2f + 2.0f, 0f, 1f, -1.5f, 1.5f, m.wood, true);
             Cube(root, "Till", -depth / 2f + 1.4f, -depth / 2f + 1.8f, 1f, 1.2f, -0.3f, 0.3f, m.dark, false);
+        }
+
+        // ------------------------------------------------------------ things inside and around
+
+        // A place against a wall (or against the outside of the front one): where it starts, how far along the wall its
+        // middle is and how much room it takes. Everything is measured from the wall: 'a' along it and 'd' out from it.
+        readonly struct Spot
+        {
+            public readonly int Side;            // 0 back wall, 1 left wall, 2 right wall, 3 front wall seen from outside
+            public readonly float Base, Middle;
+
+            public Spot(int side, float at, float middle)
+            {
+                Side = side;
+                Base = at;
+                Middle = middle;
+            }
+
+            public void Range(float along, float deep, out float x0, out float x1, out float z0, out float z1)
+            {
+                if (Side == 0 || Side == 3)
+                {
+                    x0 = Base - deep;
+                    x1 = Base;
+                    z0 = Middle - along / 2f;
+                    z1 = Middle + along / 2f;
+                }
+                else
+                {
+                    x0 = Middle - along / 2f;
+                    x1 = Middle + along / 2f;
+                    z0 = Side == 1 ? Base : Base - deep;
+                    z1 = Side == 1 ? Base + deep : Base;
+                }
+            }
+
+            public Vector3 Point(float a, float d, float y) => Side switch
+            {
+                0 or 3 => new Vector3(Base - d, y, Middle + a),
+                1 => new Vector3(Middle + a, y, Base + d),
+                _ => new Vector3(Middle + a, y, Base - d),
+            };
+
+            // A box, 'a' from one side to the other and 'd' out from the wall.
+            public void Box(Transform root, string name, float a0, float a1, float d0, float d1, float y0, float y1,
+                Material material, bool solid = true)
+            {
+                var p = Point(a0, d0, y0);
+                var q = Point(a1, d1, y1);
+                Cube(root, name, Mathf.Min(p.x, q.x), Mathf.Max(p.x, q.x), y0, y1, Mathf.Min(p.z, q.z),
+                    Mathf.Max(p.z, q.z), material, solid);
+            }
+
+            // A can-like shape standing at (a, d).
+            public void Round(Transform root, string name, float a, float d, float y0, float y1, float radius,
+                Material material, bool solid = true)
+            {
+                var c = Point(a, d, (y0 + y1) / 2f);
+                var round = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                round.name = name;
+                round.transform.SetParent(root, false);
+                round.transform.localPosition = c;
+                round.transform.localScale = new Vector3(radius * 2f, (y1 - y0) / 2f, radius * 2f);
+                round.GetComponent<MeshRenderer>().sharedMaterial = material;
+                if (!solid) Object.DestroyImmediate(round.GetComponent<Collider>());
+            }
+        }
+
+        // Keeps track of what's already standing where, so nothing is put through the door, the shelves or each other.
+        class Room
+        {
+            public readonly float X0, X1, Z0, Z1;
+            readonly List<Vector4> taken = new();
+
+            public Room(float width, float depth)
+            {
+                X0 = -depth / 2f + Thick;
+                X1 = depth / 2f - Thick;
+                Z0 = -width / 2f + Thick;
+                Z1 = width / 2f - Thick;
+            }
+
+            public void Take(float x0, float x1, float z0, float z1) => taken.Add(new Vector4(x0, x1, z0, z1));
+
+            public bool Free(float x0, float x1, float z0, float z1, float gap = 0.15f)
+            {
+                if (x0 < X0 || x1 > X1 || z0 < Z0 || z1 > Z1) return false;
+                foreach (var t in taken)
+                    if (x1 + gap > t.x && x0 - gap < t.y && z1 + gap > t.z && z0 - gap < t.w) return false;
+                return true;
+            }
+
+            /// <summary>Finds room against one of the allowed walls, trying a few random places.</summary>
+            public bool Find(System.Random random, float along, float deep, int[] walls, out Spot spot)
+            {
+                for (int tries = 0; tries < 14; tries++)
+                {
+                    int side = walls[random.Next(walls.Length)];
+                    float lo = (side == 0 ? Z0 : X0) + along / 2f, hi = (side == 0 ? Z1 : X1) - along / 2f;
+                    float middle = hi > lo ? RangeOf(random, lo, hi) : (lo + hi) / 2f;
+                    float at = side == 0 ? X1 : side == 1 ? Z0 : Z1;
+                    var s = new Spot(side, at, middle);
+                    s.Range(along, deep, out var x0, out var x1, out var z0, out var z1);
+                    if (!Free(x0, x1, z0, z1)) continue;
+                    Take(x0, x1, z0, z1);
+                    spot = s;
+                    return true;
+                }
+                spot = default;
+                return false;
+            }
+        }
+
+        static float RangeOf(System.Random random, float min, float max) => min + (float)random.NextDouble() * (max - min);
+
+        // Furniture and clutter inside. Shops and stations get their own things first; everything gets some of this.
+        static void Furnish(Transform root, System.Random random, TileBuilder.Materials m,
+            WorldShape.BuildingKind kind, float width, float depth, float doorAt, long index)
+        {
+            var room = new Room(width, depth);
+            // Keep the doorway and a way in from it clear.
+            room.Take(room.X0, room.X0 + 1.6f, doorAt - 1.1f, doorAt + 1.1f);
+            bool gas = kind == WorldShape.BuildingKind.GasStation, shop = kind == WorldShape.BuildingKind.Shop;
+            int[] walls = { 0, 1, 2 };
+            int spotNumber = 1000;
+
+            if (gas || shop)
+            {
+                // The counter, the shelves behind it and the toilet corner are already there.
+                room.Take(room.X0 + 0.95f, room.X0 + 2.1f, -1.7f, 1.7f);
+                if (shop) room.Take(room.X1 - 0.65f, room.X1, room.Z0, room.Z1);
+                if (gas) room.Take(room.X1 - 1.3f, room.X1, room.Z1 - 1.8f, room.Z1);
+                walls = shop ? new[] { 1, 2 } : new[] { 0, 1, 2 };
+                // A cold cabinet, a sales shelf with a little still on it, and crates.
+                if (room.Find(random, 1.1f, 0.7f, walls, out var fridge))
+                    Fridge(root, m, fridge);
+                if (room.Find(random, 1.8f, 0.45f, walls, out var rack))
+                    SalesShelf(root, random, m, rack, index, ref spotNumber);
+            }
+
+            int pieces = gas || shop ? random.Next(2, 4) : random.Next(3, 6);
+            for (int i = 0; i < pieces; i++)
+            {
+                int pick = random.Next(8);
+                if (pick == 0 && room.Find(random, 1.0f, 2.0f, walls, out var bed)) Bed(root, m, bed);
+                else if (pick == 1 && room.Find(random, 1.2f, 0.55f, walls, out var cupboard)) Cupboard(root, m, cupboard);
+                else if (pick == 2 && room.Find(random, 1.7f, 1.5f, walls, out var table)) TableAndChairs(root, m, table);
+                else if (pick == 3 && room.Find(random, 1.9f, 0.9f, walls, out var sofa)) Sofa(root, m, sofa);
+                else if (pick == 4 && room.Find(random, 1.3f, 0.65f, walls, out var crates)) Crates(root, random, m, crates);
+                else if (pick == 5 && room.Find(random, 0.7f, 0.7f, walls, out var barrel)) Barrels(root, random, m, barrel);
+                else if (pick == 6 && room.Find(random, 1.9f, 0.7f, walls, out var bench)) Workbench(root, m, bench);
+                else if (pick == 7 && room.Find(random, 0.8f, 0.8f, walls, out var tyres)) Tyres(root, random, m, tyres, 3);
+            }
+
+            // A worn rug in the middle of the floor, for a lived-in look. Flat, so it's walked straight over.
+            if (random.NextDouble() < 0.6)
+            {
+                float x = RangeOf(random, room.X0 + 2.2f, Mathf.Max(room.X0 + 2.3f, room.X1 - 2.2f));
+                float z = RangeOf(random, room.Z0 + 1.2f, Mathf.Max(room.Z0 + 1.3f, room.Z1 - 1.2f));
+                Cube(root, "Rug", x - 1.1f, x + 1.1f, Floor, Floor + 0.015f, z - 0.8f, z + 0.8f,
+                    Pick(random, m.fabric, m.bedding, m.roof), false);
+                Cube(root, "Rug edge", x - 0.9f, x + 0.9f, Floor + 0.015f, Floor + 0.02f, z - 0.6f, z + 0.6f, m.trim, false);
+            }
+        }
+
+        static void Bed(Transform root, TileBuilder.Materials m, Spot s)
+        {
+            s.Box(root, "Bed frame", -0.5f, 0.5f, 0f, 2f, 0.12f, 0.4f, m.wood);
+            s.Box(root, "Mattress", -0.47f, 0.47f, 0.04f, 1.96f, 0.4f, 0.56f, m.bedding, false);
+            s.Box(root, "Pillow", -0.38f, 0.38f, 0.08f, 0.45f, 0.56f, 0.66f, m.white, false);
+            s.Box(root, "Blanket", -0.48f, 0.48f, 0.8f, 1.97f, 0.56f, 0.6f, m.fabric, false);
+            s.Box(root, "Headboard", -0.52f, 0.52f, 0f, 0.08f, 0.4f, 1.1f, m.wood);
+            s.Box(root, "Footboard", -0.52f, 0.52f, 1.94f, 2f, 0.12f, 0.6f, m.wood);
+        }
+
+        static void Cupboard(Transform root, TileBuilder.Materials m, Spot s)
+        {
+            s.Box(root, "Cupboard", -0.6f, 0.6f, 0f, 0.55f, 0f, 1.9f, m.wood);
+            s.Box(root, "Cupboard top", -0.64f, 0.64f, 0f, 0.6f, 1.9f, 1.95f, m.trim, false);
+            s.Box(root, "Cupboard seam", -0.01f, 0.01f, 0.55f, 0.57f, 0.08f, 1.82f, m.dark, false);
+            s.Box(root, "Cupboard drawers", -0.56f, 0.56f, 0.55f, 0.57f, 0.5f, 0.54f, m.dark, false);
+            foreach (float a in new[] { -0.12f, 0.12f })
+                s.Box(root, "Handle", a - 0.015f, a + 0.015f, 0.57f, 0.62f, 1.0f, 1.25f, m.steel, false);
+        }
+
+        static void TableAndChairs(Transform root, TileBuilder.Materials m, Spot s)
+        {
+            s.Box(root, "Table top", -0.8f, 0.8f, 0.05f, 0.85f, 0.74f, 0.79f, m.wood);
+            foreach (float a in new[] { -0.72f, 0.72f })
+            foreach (float d in new[] { 0.12f, 0.78f })
+                s.Box(root, "Table leg", a - 0.03f, a + 0.03f, d - 0.03f, d + 0.03f, 0f, 0.74f, m.wood, false);
+            s.Box(root, "Tablecloth", -0.4f, 0.4f, 0.25f, 0.65f, 0.79f, 0.795f, m.roof, false);
+            foreach (float a in new[] { -0.45f, 0.45f })
+            {
+                s.Box(root, "Chair seat", a - 0.2f, a + 0.2f, 0.95f, 1.35f, 0.42f, 0.47f, m.wood, false);
+                s.Box(root, "Chair back", a - 0.2f, a + 0.2f, 1.31f, 1.35f, 0.47f, 0.92f, m.wood, false);
+                foreach (float da in new[] { -0.17f, 0.17f })
+                foreach (float d in new[] { 0.98f, 1.32f })
+                    s.Box(root, "Chair leg", a + da - 0.02f, a + da + 0.02f, d - 0.02f, d + 0.02f, 0f, 0.42f, m.wood,
+                        false);
+            }
+            // A tin mug on the table, to look used.
+            s.Round(root, "Mug", 0.55f, 0.45f, 0.79f, 0.88f, 0.045f, m.steel, false);
+        }
+
+        static void Sofa(Transform root, TileBuilder.Materials m, Spot s)
+        {
+            s.Box(root, "Sofa base", -0.95f, 0.95f, 0f, 0.9f, 0.08f, 0.42f, m.fabric);
+            s.Box(root, "Sofa back", -0.95f, 0.95f, 0f, 0.22f, 0.42f, 0.95f, m.fabric);
+            foreach (float a in new[] { -0.95f, 0.8f })
+                s.Box(root, "Sofa arm", a, a + 0.15f, 0.22f, 0.9f, 0.42f, 0.66f, m.fabric);
+            foreach (float a in new[] { -0.45f, 0.45f })
+                s.Box(root, "Cushion", a - 0.38f, a + 0.38f, 0.25f, 0.85f, 0.42f, 0.52f, m.bedding, false);
+            s.Box(root, "Throw pillow", 0.55f, 0.85f, 0.25f, 0.5f, 0.52f, 0.78f, m.roof, false);
+        }
+
+        static void Crates(Transform root, System.Random random, TileBuilder.Materials m, Spot s)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                float a = i == 0 ? -0.33f : 0.33f;
+                int stack = random.Next(1, 4);
+                for (int h = 0; h < stack; h++)
+                {
+                    float y = h * 0.5f, shift = h % 2 == 0 ? 0f : 0.04f;
+                    s.Box(root, "Crate", a - 0.3f + shift, a + 0.3f + shift, 0f, 0.6f, y, y + 0.5f, m.wood, h == 0);
+                    s.Box(root, "Crate slats", a - 0.31f + shift, a + 0.31f + shift, -0.01f, 0.61f, y + 0.2f, y + 0.3f,
+                        m.trim, false);
+                }
+            }
+        }
+
+        static void Barrels(Transform root, System.Random random, TileBuilder.Materials m, Spot s)
+        {
+            var paint = Pick(random, m.steel, m.roof, m.dark);
+            s.Round(root, "Barrel", 0f, 0.35f, 0f, 0.9f, 0.3f, paint);
+            foreach (float y in new[] { 0.15f, 0.7f })
+                s.Round(root, "Barrel hoop", 0f, 0.35f, y, y + 0.06f, 0.31f, m.trim, false);
+            s.Round(root, "Barrel lid", 0f, 0.35f, 0.9f, 0.93f, 0.26f, m.dark, false);
+        }
+
+        static void Tyres(Transform root, System.Random random, TileBuilder.Materials m, Spot s, int most)
+        {
+            int count = random.Next(2, most + 1);
+            for (int i = 0; i < count; i++)
+            {
+                s.Round(root, "Tyre", 0f, 0.4f, i * 0.2f, i * 0.2f + 0.2f, 0.36f, m.dark, i == 0);
+                s.Round(root, "Hub", 0f, 0.4f, i * 0.2f + 0.19f, i * 0.2f + 0.2f + 0.005f, 0.2f, m.steel, false);
+            }
+        }
+
+        static void Workbench(Transform root, TileBuilder.Materials m, Spot s)
+        {
+            s.Box(root, "Bench top", -0.95f, 0.95f, 0f, 0.7f, 0.9f, 0.97f, m.wood);
+            foreach (float a in new[] { -0.9f, 0.85f })
+                s.Box(root, "Bench side", a, a + 0.05f, 0f, 0.7f, 0f, 0.9f, m.wood);
+            s.Box(root, "Bench shelf", -0.9f, 0.9f, 0.02f, 0.68f, 0.3f, 0.34f, m.wood, false);
+            s.Box(root, "Vice", 0.55f, 0.75f, 0.1f, 0.35f, 0.97f, 1.12f, m.steel, false);
+            s.Box(root, "Toolbox", -0.7f, -0.25f, 0.15f, 0.45f, 0.97f, 1.15f, m.roof, false);
+            // A pegboard on the wall, with tools hung from it.
+            s.Box(root, "Pegboard", -0.9f, 0.9f, 0f, 0.04f, 1.25f, 2.05f, m.wood, false);
+            for (int i = 0; i < 5; i++)
+            {
+                float a = -0.7f + i * 0.35f;
+                s.Box(root, "Tool", a - 0.02f, a + 0.02f, 0.04f, 0.1f, 1.4f, 1.4f + 0.25f + (i % 2) * 0.15f, m.steel,
+                    false);
+            }
+        }
+
+        static void Fridge(Transform root, TileBuilder.Materials m, Spot s)
+        {
+            s.Box(root, "Fridge", -0.5f, 0.5f, 0f, 0.7f, 0f, 1.9f, m.white);
+            s.Box(root, "Fridge glass", -0.42f, 0.42f, 0.7f, 0.72f, 0.1f, 1.8f, m.glass, false);
+            foreach (float y in new[] { 0.5f, 0.95f, 1.4f })
+                s.Box(root, "Fridge shelf", -0.42f, 0.42f, 0.1f, 0.7f, y, y + 0.02f, m.steel, false);
+            s.Box(root, "Fridge handle", 0.36f, 0.4f, 0.72f, 0.77f, 0.7f, 1.3f, m.steel, false);
+            s.Box(root, "Fridge sign", -0.4f, 0.4f, 0f, 0.72f, 1.9f, 1.98f, m.roof, false);
+        }
+
+        // A free-standing rack of shelves against a wall, with the odd tin or bottle still on it.
+        static void SalesShelf(Transform root, System.Random random, TileBuilder.Materials m, Spot s, long index,
+            ref int spotNumber)
+        {
+            foreach (float a in new[] { -0.9f, 0.88f })
+                s.Box(root, "Rack post", a, a + 0.03f, 0f, 0.45f, 0f, 1.7f, m.steel, false);
+            s.Box(root, "Rack back", -0.9f, 0.9f, 0f, 0.02f, 0.1f, 1.7f, m.wood, false);
+            foreach (float y in new[] { 0.35f, 0.85f, 1.35f })
+            {
+                s.Box(root, "Rack board", -0.9f, 0.9f, 0.02f, 0.45f, y, y + 0.03f, m.wood, false);
+                for (int i = 0; i < 6; i++)
+                {
+                    bool has = random.NextDouble() < 0.3;
+                    var kind = random.NextDouble() < 0.6 ? ItemKind.Food : ItemKind.Water;
+                    float a = -0.75f + i * 0.3f;
+                    int spot = spotNumber++;
+                    if (has) Pickup.Make(root, s.Point(a, 0.24f, y + 0.03f), kind, index, spot, m);
+                }
+            }
+        }
+
+        // A board over the door saying what the place was.
+        static void Signboard(Transform root, TileBuilder.Materials m, float depth, float doorAt, float height)
+        {
+            float top = Mathf.Min(height - 0.12f, DoorHeight + 0.6f);
+            if (top - (DoorHeight + 0.12f) < 0.25f) return;
+            Cube(root, "Sign", -depth / 2f - 0.1f, -depth / 2f, DoorHeight + 0.12f, top, doorAt - 1.1f, doorAt + 1.1f, m.dark,
+                false);
+            Cube(root, "Sign stripe", -depth / 2f - 0.12f, -depth / 2f - 0.1f, DoorHeight + 0.2f, top - 0.08f,
+                doorAt - 1.0f, doorAt + 1.0f, m.roof, false);
+        }
+
+        // Odd things left outside, beside the door and out of its way.
+        static void Exterior(Transform root, System.Random random, TileBuilder.Materials m, float width, float depth,
+            float doorAt)
+        {
+            float front = -depth / 2f - 0.6f;
+            int count = random.Next(1, 4);
+            var used = new List<float>();
+            for (int i = 0; i < count; i++)
+            {
+                float z = RangeOf(random, -width / 2f + 0.8f, width / 2f - 0.8f);
+                bool clash = Mathf.Abs(z - doorAt) < 2.6f;
+                foreach (float other in used) clash |= Mathf.Abs(z - other) < 1.6f;
+                int pick = random.Next(5);
+                if (clash) continue;
+                used.Add(z);
+                var s = new Spot(3, front, z);
+                if (pick == 0) Barrels(root, random, m, s);
+                else if (pick == 1) Crates(root, random, m, s);
+                else if (pick == 2) Tyres(root, random, m, s, 4);
+                else if (pick == 3) Bench(root, m, s);
+                else Planter(root, m, s);
+            }
+        }
+
+        static void Bench(Transform root, TileBuilder.Materials m, Spot s)
+        {
+            s.Box(root, "Bench seat", -0.8f, 0.8f, 0f, 0.42f, 0.45f, 0.5f, m.wood);
+            s.Box(root, "Bench back", -0.8f, 0.8f, 0f, 0.05f, 0.5f, 0.95f, m.wood, false);
+            foreach (float a in new[] { -0.7f, 0.7f })
+                s.Box(root, "Bench leg", a - 0.04f, a + 0.04f, 0.04f, 0.38f, 0f, 0.45f, m.steel, false);
+        }
+
+        // A dried-up pot with a spiky plant.
+        static void Planter(Transform root, TileBuilder.Materials m, Spot s)
+        {
+            s.Round(root, "Pot", 0f, 0.3f, 0f, 0.45f, 0.25f, m.roof);
+            s.Round(root, "Pot rim", 0f, 0.3f, 0.4f, 0.47f, 0.28f, m.trim, false);
+            for (int i = 0; i < 5; i++)
+            {
+                float a = (i - 2) * 0.07f;
+                s.Box(root, "Leaf", a - 0.015f, a + 0.015f, 0.28f + (i % 2) * 0.04f, 0.32f + (i % 2) * 0.04f, 0.47f,
+                    0.75f + (i % 3) * 0.12f, m.cactus, false);
+            }
+        }
+
+        // Vents, a tank and a low wall round the edge of the roof.
+        static void RoofThings(Transform root, System.Random random, TileBuilder.Materials m, float width, float depth,
+            float height)
+        {
+            float top = height + 0.3f, x = depth / 2f + 0.4f, z = width / 2f + 0.4f, edge = 0.12f, wall = 0.28f;
+            Cube(root, "Parapet front", -x, -x + edge, top, top + wall, -z, z, m.trim, false);
+            Cube(root, "Parapet back", x - edge, x, top, top + wall, -z, z, m.trim, false);
+            Cube(root, "Parapet left", -x, x, top, top + wall, -z, -z + edge, m.trim, false);
+            Cube(root, "Parapet right", -x, x, top, top + wall, z - edge, z, m.trim, false);
+
+            float at = RangeOf(random, -z + 1.5f, z - 1.5f), back = RangeOf(random, -x + 1.5f, x - 1.5f);
+            if (random.NextDouble() < 0.5)
+            {
+                // A water tank on legs.
+                foreach (float dx in new[] { -0.4f, 0.4f })
+                foreach (float dz in new[] { -0.4f, 0.4f })
+                    Cube(root, "Tank leg", back + dx - 0.04f, back + dx + 0.04f, top, top + 0.7f, at + dz - 0.04f,
+                        at + dz + 0.04f, m.steel, false);
+                var tank = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                tank.name = "Water tank";
+                tank.transform.SetParent(root, false);
+                tank.transform.localPosition = new Vector3(back, top + 1.25f, at);
+                tank.transform.localScale = new Vector3(1.1f, 0.55f, 1.1f);
+                tank.GetComponent<MeshRenderer>().sharedMaterial = m.steel;
+                Object.DestroyImmediate(tank.GetComponent<Collider>());
+            }
+            else
+            {
+                // A boxy vent with a pipe.
+                Cube(root, "Vent", back - 0.5f, back + 0.5f, top, top + 0.55f, at - 0.4f, at + 0.4f, m.steel, false);
+                Cube(root, "Vent pipe", back - 0.1f, back + 0.1f, top + 0.55f, top + 1.2f, at - 0.1f, at + 0.1f, m.dark, false);
+            }
         }
 
         // A flat roof on four posts in front of the shop, with a pump on each side of its middle.
@@ -174,8 +574,25 @@ namespace ShortDrive
                 else Cube(root, name, at, at + thick, bottom, top, a, b, mat, !glass);
             }
 
+            // Trim round each opening, a little proud of the wall on both sides.
+            void Frame(Hole h)
+            {
+                const float rim = 0.07f;
+                float thick = Thick + 0.08f, at = fixedAt - 0.04f;
+                void Strip(float a, float b, float bottom, float top)
+                {
+                    if (runsAlongX) Cube(root, name + " trim", a, b, bottom, top, at, at + thick, m.trim, false);
+                    else Cube(root, name + " trim", at, at + thick, bottom, top, a, b, m.trim, false);
+                }
+                Strip(h.From, h.From + rim, h.Bottom, h.Top);
+                Strip(h.To - rim, h.To, h.Bottom, h.Top);
+                Strip(h.From, h.To, h.Top - rim, h.Top);
+                if (h.Glass) Strip(h.From, h.To, h.Bottom, h.Bottom + rim);
+            }
+
             foreach (var h in holes)
             {
+                Frame(h);
                 Piece(cursor, h.From, 0f, height, false);
                 Piece(h.From, h.To, 0f, h.Bottom, false);
                 Piece(h.From, h.To, h.Top, height, false);

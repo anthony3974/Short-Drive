@@ -188,7 +188,7 @@ namespace ShortDrive
                 bool ok = Spot(5f, out var at);
                 float height = Range(random, 1.8f, 4.5f);
                 float yaw = Range(random, 0f, 360f);
-                int arms = random.Next(3);
+                int arms = 1 + random.Next(2);   // at least one arm
                 if (!ok) continue;
                 cacti.Cactus(at, height, yaw, arms);
                 AddCollider(tile, at + Vector3.up * height * 0.5f, new Vector3(0.45f, height, 0.45f));

@@ -85,6 +85,9 @@ namespace ShortDrive
                 new Vector2(0.85f, 9.47f), new Vector2(1.65f, 9.47f), new Vector2(0.85f, 10.27f));
             home.bedroomDoor = SwingDoor(root.transform, m, m.wood, "Bedroom Door", "door",
                 new Vector2(2.7f, 9.47f), new Vector2(3.6f, 9.47f), new Vector2(2.7f, 10.37f));
+            // A glass door on the shower, hinged at the wall and swinging out into the bathroom.
+            home.showerDoor = SwingDoor(root.transform, m, m.glass, "Shower Door", "shower door",
+                new Vector2(0.2f, 11.8f), new Vector2(1.08f, 11.8f), new Vector2(0.2f, 10.92f));
             return home;
         }
 
