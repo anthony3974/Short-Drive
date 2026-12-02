@@ -69,26 +69,46 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   interpolates between the last updates, and extrapolates a little from the velocity if one is late, so motion is smooth. Physics
   runs on the host only: on the client the car's `Rigidbody` is kinematic and its wheel colliders are off. Wheel spin, steering
   angle and the engine sound's rpm are sent too, so the wheels, the steering wheel and the sound look right.
-- **Roles (open question):** options to choose from.
-  - (a) *Passenger:* the client rides along and looks around, with no controls. Simplest, and nothing can go wrong with input.
-  - (b) *Shared controls:* one player steers, and the other has the gas and brake. The client sends its input to the host, which
-    feeds it into `CarController` through `SetDrivingInput`, the same way touch input does now.
-  - (c) *Swappable roles:* either player can hand over steering or the pedals at any time, such as with a button.
-  - Suggestion: build (a) first, since it needs only one-way sync, then add (b) and (c) on top of the input path.
+- **Roles (decided):** the host drives, and the client is a full second player, not a seated passenger. Both walk around,
+  go into houses and shops together, look at things, and get in and out of the same car. The client has no driving controls.
+  Shared or swappable driving (the client sending steering and pedals to the host through `SetDrivingInput`) is a possible
+  later step on the same connection.
+- **What both players do:** each has a person on foot, can use doors, the trunk, the tills, items, sinks and the shower, and
+  can take a seat in the car. Two seats are in use at once.
+- **What else is synced:**
+  - *The world:* the host sends the world seed once at join, and the client builds the same road and buildings. The host does not
+    stream the world.
+  - *Each player's position, facing and look direction,* so you can see each other. Each phone moves its own person and tells
+    the host where it is. That is fine for a game with no competing.
+  - *Who is in which seat,* or that someone is out walking.
+  - *Anything either player can change* (doors, the trunk, till drawers, items picked up, put down or eaten, sinks, shower):
+    each goes to the host as a request, the host applies it and tells both phones. Two players can't grab the same item.
+  - *The needs meters (food, water, bathroom):* one shared set, since there is one car and one trip. Separate meters could come later.
+- **Standing in a moving car:** while a player is in the car, their position is sent relative to the car, not the world, or they
+  would slide about as it moves. A seated or standing passenger is a position inside the car's frame, and stepping out switches
+  back to world positions. Get this right early: it is what separates this from plain on-foot sync.
 - **Milestones:**
-  1. Two phones connect and see the same car. The host starts a game, the client finds it, and the car shows on both.
-  2. The client sees smooth motion: interpolation tuned until the car doesn't jitter at driving speed.
-  3. The client sends input, if shared controls are chosen (role (b) or (c)).
-  4. Handle disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
-  5. Test on a real drive, with two phones in a moving car.
+  1. Connect: a Host and Join screen. The host starts a game, the client finds it by discovery or the join code.
+  2. Same world: the seed is sent at join and both phones build the same road and buildings.
+  3. See each other: both people on foot, in sync.
+  4. The car: the client sees the car move smoothly (interpolation tuned until it doesn't jitter at driving speed).
+  5. Get in and out: two seats, with positions relative to the car while inside.
+  6. Shared interactions: doors, trunk, items and meters, all through the host.
+  7. Disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
+  8. Test on a real drive, with two phones in a moving car.
+- **Open questions:**
+  - Whether the meters stay one shared set (the current plan) or become one per player.
+  - Whether the client may sit in the driver's seat while the host is out (easy to allow; the car only moves when the host drives).
+  - Whether the client may later drive.
 - **Risks:**
   - *Physics jitter:* the client shows the car late and in steps. Mitigate with interpolation and a little extrapolation,
     and by sending state in `FixedUpdate` on the host.
+  - *Sliding in the car:* a player's position relative to the car drifts or snaps when the car turns or brakes. Test early.
   - *Wifi drops:* a phone hotspot in a moving car can lag or disconnect. The game has to cope with a missing client without
     stopping, and rejoining has to be quick.
   - *Battery drain on the host:* it runs the physics, the world and the network, with the screen on. Keep the send rate low,
     and check heat and battery on a long drive. Hotspot use drains it too.
-  - *Input lag in shared controls:* steering or braking arrives late. Test it on a real drive before settling on (b) or (c).
+  - *Interaction races:* two players act on the same item or door at once. The host settles it, and the loser's request is ignored.
 
 ## To decide
 - How buildings are chosen (step 8). Proposal: each building spot picks a type from the world seed, with weighted
