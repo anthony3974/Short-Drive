@@ -32,10 +32,20 @@ namespace ShortDrive
 
         public void Toggle() => DriverView = !DriverView;
 
+        CarGlass glass;
+
+        void Start()
+        {
+            glass = car.GetComponent<CarGlass>();
+            if (glass == null) glass = car.gameObject.AddComponent<CarGlass>();
+        }
+
         void LateUpdate()
         {
             var target = car.transform;
             var lens = GetComponent<Camera>();
+            // Seen from the driver's seat, the windows are clear; from anywhere else they're tinted.
+            if (glass != null) glass.Clear = DriverView && !(walker != null && walker.OnFoot);
             if (walker != null && walker.OnFoot)
             {
                 lens.fieldOfView = 65f;

@@ -176,20 +176,31 @@ namespace ShortDrive.Tests
             yield return Load();
             var walker = world.walker;
             var parts = car.GetComponent<CarParts>();
+            Assert.That(walker.StowPrompt(parts.trunk), Is.Null, "A shut trunk takes nothing.");
             parts.trunk.Open();
-            walker.Use(parts.trunk);
-            Assert.That(parts.trunk.IsOpen, Is.False, "With nothing to move, use shuts the trunk.");
+            Assert.That(walker.StowPrompt(parts.trunk), Is.Null, "Empty hands, empty trunk: nothing to do.");
             var item = Pickup.Make(car.transform, Vector3.up * 5f, ItemKind.Water, 999, 1, world.materials);
             walker.TakeInHand(ItemKind.Water);
             Object.Destroy(item.gameObject);
             Assert.That(walker.Held, Is.EqualTo(ItemKind.Water));
             Assert.That(walker.TakeInHand(ItemKind.Food), Is.False, "Hands are full.");
 
-            parts.trunk.Open();
-            walker.Use(parts.trunk);
+            Assert.That(walker.StowPrompt(parts.trunk), Does.Contain("put the bottle of water in the trunk"));
+            walker.Stow(parts.trunk);
             Assert.That(walker.Held, Is.Null);
             Assert.That(parts.Count(ItemKind.Water), Is.EqualTo(1), "The bottle is in the trunk.");
+            Assert.That(parts.trunk.IsOpen, "Putting something in doesn't shut it.");
+
+            // The use button only opens and shuts it, so it can be closed with the bottle inside.
             walker.Use(parts.trunk);
+            Assert.That(parts.trunk.IsOpen, Is.False);
+            Assert.That(parts.Count(ItemKind.Water), Is.EqualTo(1), "Shutting it keeps what's inside.");
+            Assert.That(walker.StowPrompt(parts.trunk), Is.Null, "And a shut trunk can't be stowed into.");
+
+            walker.Use(parts.trunk);
+            Assert.That(parts.trunk.IsOpen);
+            Assert.That(walker.StowPrompt(parts.trunk), Does.Contain("take the bottle of water out"));
+            walker.Stow(parts.trunk);
             Assert.That(walker.Held, Is.EqualTo(ItemKind.Water), "And can be taken out again.");
             Assert.That(parts.Stored, Is.Empty);
         }
@@ -256,6 +267,15 @@ namespace ShortDrive.Tests
         internal static void Shot(string folder, string name)
         {
             if (string.IsNullOrEmpty(folder) || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            var picture = Capture();
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), picture.EncodeToPNG());
+            Object.Destroy(picture);
+        }
+
+        /// <summary>What the main camera sees right now, at 1920 by 1080.</summary>
+        internal static Texture2D Capture()
+        {
             var camera = Camera.main;
             var target = new RenderTexture(1920, 1080, 24);
             var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
@@ -265,11 +285,9 @@ namespace ShortDrive.Tests
             var picture = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
             picture.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
             RenderTexture.active = previous;
-            Directory.CreateDirectory(folder);
-            File.WriteAllBytes(Path.Combine(folder, name + ".png"), picture.EncodeToPNG());
-            Object.Destroy(picture);
             target.Release();
             Object.Destroy(target);
+            return picture;
         }
     }
 }

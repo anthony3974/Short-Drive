@@ -32,7 +32,7 @@ namespace ShortDrive
         public bool Run { get; private set; }
 
         bool touchControls;
-        Rect left, right, gas, brake, reset, camera_, getIn, getOut, usePart, shutDoor, eat;
+        Rect left, right, gas, brake, reset, camera_, getIn, getOut, usePart, stow, shutDoor, eat;
         bool leftHeld, rightHeld, gasHeld, brakeHeld;
         float lastViewTap = -1f, lastDoorTap = -1f, lastPartTap = -1f;
         int moveTouch = -1, lookTouch = -1;
@@ -81,6 +81,7 @@ namespace ShortDrive
             // Clear of both thumbs, so the finger that taps it isn't on a pedal when the car's controls appear.
             getIn = new Rect((x0 + x1 - big * 1.4f) / 2f, y1 - pad - small * 1.4f, big * 1.4f, small * 1.4f);
             usePart = new Rect(getIn.x, getIn.y - pad * 0.5f - getIn.height, getIn.width, getIn.height);
+            stow = new Rect(usePart.x, usePart.y - pad * 0.5f - usePart.height, usePart.width, usePart.height);
             eat = new Rect(getIn.xMax + pad, getIn.y, small * 1.8f, getIn.height);
             shutDoor = new Rect(getOut.x - small * 0.3f, getOut.yMax + pad * 0.5f, getOut.width + small * 0.6f, small);
         }
@@ -183,7 +184,9 @@ namespace ShortDrive
             var move = Vector2.zero;
             var look = Vector2.zero;
             bool run = false, doorPressed = false, partPressed = false, touching = false, eatPressed = false;
+            bool stowPressed = false;
             var aimed = walker.AimedPart;
+            bool stowing = aimed != null && walker.StowPrompt(aimed) != null;
 
             var screen = Touchscreen.current;
             bool moveSeen = false, lookSeen = false;
@@ -205,6 +208,11 @@ namespace ShortDrive
                         if (walker.Held != null && eat.Contains(Flip(position)))
                         {
                             eatPressed = true;
+                            continue;
+                        }
+                        if (stowing && stow.Contains(Flip(position)))
+                        {
+                            stowPressed = true;
                             continue;
                         }
                         if (aimed != null && usePart.Contains(Flip(position)))
@@ -246,6 +254,8 @@ namespace ShortDrive
                     doorPressed = true;
                 else if (touchControls && clicked && walker.Held != null && eat.Contains(Flip(at)))
                     eatPressed = true;
+                else if (touchControls && clicked && stowing && stow.Contains(Flip(at)))
+                    stowPressed = true;
                 else if (touchControls && clicked && aimed != null && usePart.Contains(Flip(at)))
                     partPressed = true;
                 // A touchscreen also moves the mouse, which mustn't capture it.
@@ -283,6 +293,13 @@ namespace ShortDrive
             Look = look;
             Run = run;
 
+            // Looking at an open trunk, the get-in button puts things in and takes them out instead.
+            if (doorPressed && stowing)
+            {
+                doorPressed = false;
+                stowPressed = true;
+            }
+            if (stowPressed && stowing && PartTap()) walker.Stow(aimed);
             if (partPressed && aimed != null && PartTap()) walker.Use(aimed);
             if (eatPressed && PartTap()) walker.Consume();
             if (doorPressed && walker.CanGetIn && DoorTap())
@@ -435,11 +452,13 @@ namespace ShortDrive
 
             DrawCarrying(h);
             var aimed = walker.AimedPart;
-            string use = aimed == null ? null : walker.PromptFor(aimed);
+            string use = aimed == null ? null : aimed.Prompt;
+            string stowText = aimed == null ? null : walker.StowPrompt(aimed, touchControls);
             if (!touchControls)
             {
                 string text = use == null ? "" : "E  " + use;
-                if (walker.CanGetIn) text += (use == null ? "" : "      ") + "F  get in";
+                if (stowText != null) text += "      F  " + stowText;
+                else if (walker.CanGetIn) text += (use == null ? "" : "      ") + "F  get in";
                 if (walker.Held != null)
                     text += (text.Length == 0 ? "" : "      ") + (walker.Held == ItemKind.Food ? "Q  eat" : "Q  drink");
                 if (text.Length > 0) Prompt(h, text);
@@ -447,7 +466,8 @@ namespace ShortDrive
                 return;
             }
             if (use != null) Button(usePart, use.ToUpperInvariant(), false, h / 28);
-            if (walker.CanGetIn) Button(getIn, "GET IN", false, h / 24);
+            if (stowText != null) Button(stow, stowText.ToUpperInvariant(), false, h / 28);
+            else if (walker.CanGetIn) Button(getIn, "GET IN", false, h / 24);
             if (walker.Held != null)
                 Button(eat, walker.Held == ItemKind.Food ? "EAT" : "DRINK", false, h / 28);
             if (moveTouch < 0) return;

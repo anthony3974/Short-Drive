@@ -117,26 +117,23 @@ namespace ShortDrive
             Notices.Say(kind == ItemKind.Food ? "Ate the food" : "Drank the water");
         }
 
-        /// <summary>What the use button does when aimed at this: the trunk puts things in and takes them out.</summary>
-        public string PromptFor(Openable aimed)
+        /// <summary>
+        /// What the stow button does when aimed at this, or null if nothing: an open trunk takes what's in the hands, or
+        /// gives something back. The use button only opens and shuts it, so it can be closed with food inside.
+        /// </summary>
+        public string StowPrompt(Openable aimed, bool brief = false)
         {
-            if (aimed == parts.trunk && aimed.IsOpen)
-            {
-                if (Held != null) return $"put the {Held.Value.Name()} in the trunk";
-                if (parts.Stored.Count > 0) return $"take the {parts.Stored[^1].Name()} out of the trunk";
-            }
-            return aimed.Prompt;
+            if (aimed != parts.trunk || !aimed.IsOpen) return null;
+            if (Held != null) return brief ? "put in trunk" : $"put the {Held.Value.Name()} in the trunk";
+            if (parts.Stored.Count > 0)
+                return brief ? "take out" : $"take the {parts.Stored[^1].Name()} out of the trunk";
+            return null;
         }
 
-        /// <summary>Does what the use button does when aimed at this.</summary>
-        public void Use(Openable aimed)
+        /// <summary>Does what the stow button does when aimed at this.</summary>
+        public void Stow(Openable aimed)
         {
-            if (aimed != parts.trunk || !aimed.IsOpen)
-            {
-                aimed.Toggle();
-                return;
-            }
-            // An open trunk takes what's in your hands, or gives something back, and shuts once it's empty-handed.
+            if (StowPrompt(aimed) == null) return;
             if (Held != null)
             {
                 if (parts.Stored.Count >= parts.trunkCapacity)
@@ -148,14 +145,16 @@ namespace ShortDrive
                 Notices.Say($"Put the {Held.Value.Name()} in the trunk");
                 Held = null;
             }
-            else if (parts.Stored.Count > 0)
+            else
             {
                 Held = parts.Stored[^1];
                 parts.Stored.RemoveAt(parts.Stored.Count - 1);
                 Notices.Say($"Took the {Held.Value.Name()} out of the trunk");
             }
-            else aimed.Toggle();
         }
+
+        /// <summary>Does what the use button does when aimed at this: opens or shuts it.</summary>
+        public void Use(Openable aimed) => aimed.Toggle();
 
         // Whether anything solid, other than the thing itself, is in the way.
         bool Hidden(Ray ray, float distance, Transform thing)

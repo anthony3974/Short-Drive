@@ -426,8 +426,8 @@ namespace ShortDrive.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Haze;
-            RenderSettings.fogStartDistance = 90f;
-            RenderSettings.fogEndDistance = 370f;
+            RenderSettings.fogStartDistance = 220f;
+            RenderSettings.fogEndDistance = 375f;
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

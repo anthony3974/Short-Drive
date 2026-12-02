@@ -354,6 +354,46 @@ namespace ShortDrive.Tests
         }
 
         [UnityTest]
+        public IEnumerator FPutsFoodInTheOpenTrunkAndEShutsIt()
+        {
+            yield return Load();
+            var keys = InputSystem.AddDevice<Keyboard>();
+            device = keys;
+
+            IEnumerator Tap(Key key)
+            {
+                InputSystem.QueueStateEvent(keys, new KeyboardState(key));
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                yield return Seconds(0.6f);
+            }
+
+            yield return StandBeside(new Vector3(0f, 0f, -3.5f));
+            walker.LookToward(Middle(parts.trunk));
+            yield return Tap(Key.E);
+            Assert.That(parts.trunk.IsOpen, "E opens the trunk.");
+
+            walker.TakeInHand(ItemKind.Food);
+            walker.LookToward(Middle(parts.trunk));
+            yield return Tap(Key.F);
+            Assert.That(walker.Held, Is.Null, "F puts what's in the hands into the open trunk.");
+            Assert.That(parts.Count(ItemKind.Food), Is.EqualTo(1));
+            Assert.That(parts.trunk.IsOpen, "Putting it in leaves the trunk open.");
+            Assert.That(walker.OnFoot, "F at the trunk doesn't get into the car.");
+
+            walker.LookToward(Middle(parts.trunk));
+            yield return Tap(Key.E);
+            Assert.That(parts.trunk.IsOpen, Is.False, "E shuts the trunk with the food still in it.");
+            Assert.That(parts.Count(ItemKind.Food), Is.EqualTo(1));
+
+            walker.LookToward(Middle(parts.trunk));
+            yield return Tap(Key.F);
+            Assert.That(parts.Count(ItemKind.Food), Is.EqualTo(1), "F does nothing at a shut trunk.");
+            Assert.That(walker.Held, Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator KeyboardWalksAndGetsInAndOut()
         {
             yield return Load();
