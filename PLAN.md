@@ -94,6 +94,20 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
 - How buildings are chosen (step 8). Proposal: each building spot picks a type from the world seed, with weighted
   chances and a guaranteed gas station in every group of a few spots. Driving back then shows the same buildings.
 
+## AI notes
+Ideas for giving a drive more reasons to stop (2 Dec 2026). Today the only reason is food, water or fuel: the meters take 30 km
+and 20 km to run low, and most buildings hold nothing worth the stop. Not decided or built; strongest first.
+1. **Make stopping worth it.** A building could hold something you only get by going in: a note, a photo, a keepsake, or a
+   radio that plays something. It fits a relaxing game and needs no new systems.
+2. **Make buildings differ.** A general store, a diner or motel, a garage, and a lone house with a garden would each hold
+   different things, and be bigger than today's boxes. Only a few types need extra rooms. A diner could serve a free meal
+   that fills the food meter, which gives hunger a purpose.
+3. **Make the meters matter a bit more.** Draining faster (say food over 15 km and water over 10 km) brings stops sooner. It
+   is one number each in `Needs.cs`. Do it last: it makes stops necessary without making them interesting.
+4. **Use the car parts idea (step 10).** If tyres wear or the engine runs hot, a garage becomes a real stop.
+
+Suggestion: do 1 and 2 together.
+
 ## Hand tests to try
 New checks only; the earlier ones are done and are tracked in the test-list artifact.
 - [ ] With the trunk open, **F** puts what you hold in it or takes the last thing out, and **E** shuts it with food inside.
@@ -102,3 +116,4 @@ New checks only; the earlier ones are done and are tracked in the test-list arti
 - [ ] Mirrors, sinks and the shower door don't shimmer or show stripes as you move.
 - [ ] Washrooms have no grainy dark haze round the mirror, window or corners.
 - [ ] In the driver's view, the steering wheel turns with the front wheels (clockwise for a right turn) and comes back to centre.
+- [ ] On the phone, the engine, tyres and wind sound smooth, with no popping or crackling from the speaker, at idle, at speed and when braking.
