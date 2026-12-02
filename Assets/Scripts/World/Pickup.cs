@@ -12,6 +12,9 @@ namespace ShortDrive
         // (building number, spot) of everything taken. The home is building 0.
         static readonly HashSet<(long, int)> Taken = new();
 
+        /// <summary>The box that counts as looking at an item, in metres.</summary>
+        public static readonly Vector3 AimSize = new(0.4f, 0.4f, 0.4f);
+
         public ItemKind kind;
         public (long building, int spot) key;
         public Walker carrier;
@@ -60,11 +63,12 @@ namespace ShortDrive
                 Slab(item, 0.07f, new Vector3(0.104f, 0.07f, 0.124f), m.roof);
                 Slab(item, 0.2f, new Vector3(0.11f, 0.012f, 0.13f), m.white);
             }
-            // A bigger box than the item, to be easy to aim at, that nobody bumps into.
+            // A little bigger box than the item, to be easy to aim at, that nobody bumps into. It has to stay small: shop
+            // shelf items are 0.3 m apart, and a wide box would be picked while looking at the car's door or trunk.
             var aim = item.AddComponent<BoxCollider>();
             aim.isTrigger = true;
             aim.center = Vector3.up * 0.1f;
-            aim.size = new Vector3(3f, 1.6f, 3f);
+            aim.size = AimSize;
             var pickup = item.AddComponent<Pickup>();
             pickup.kind = kind;
             pickup.key = (building, spot);

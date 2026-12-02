@@ -206,6 +206,19 @@ namespace ShortDrive.Tests
         }
 
         [UnityTest]
+        public IEnumerator AnItemIsOnlyAimedAtWhenLookedAtClosely()
+        {
+            yield return Load();
+            var item = Pickup.Make(car.transform, Vector3.up * 5f, ItemKind.Food, 999, 2, world.materials);
+            yield return new WaitForFixedUpdate();
+            var at = item.transform.position + Vector3.up * 0.1f;
+            Assert.That(item.Hit(new Ray(at + Vector3.back * 2f, Vector3.forward), out _), "Looking straight at it.");
+            Assert.That(item.Hit(new Ray(at + Vector3.back * 2f + Vector3.right * 0.5f, Vector3.forward), out _),
+                Is.False, "Half a metre to the side is a different thing, such as the car's door.");
+            Object.Destroy(item.gameObject);
+        }
+
+        [UnityTest]
         public IEnumerator SteeringWheelTurnsWithTheRoadWheels()
         {
             yield return Load();
