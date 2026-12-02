@@ -65,6 +65,8 @@ namespace ShortDrive
         }
 
         bool Walking => walker != null && walker.OnFoot;
+        // In the other front seat: looking about, with nothing to drive.
+        bool Riding => walker != null && walker.Seat == Seat.Passenger;
 
         // Rects are in GUI coordinates (origin top left), inside the screen's safe area.
         void Layout()
@@ -97,6 +99,7 @@ namespace ShortDrive
                 return;
             }
             if (Walking) ReadWalking();
+            else if (Riding) ReadRiding();
             else ReadDriving();
         }
 
@@ -193,6 +196,91 @@ namespace ShortDrive
                 var door = parts.driverDoor;
                 if (door.IsOpen || walker == null || walker.CanGetOut) door.Toggle();
                 else Notice("Stop to open the door");
+            }
+        }
+
+        // A passenger can look about, get out, change the view and shut their door. The car is the host's to drive.
+        void ReadRiding()
+        {
+            Throttle = Steer = 0f;
+            Handbrake = Run = false;
+            Move = Vector2.zero;
+            leftHeld = rightHeld = gasHeld = brakeHeld = false;
+            moveTouch = -1;
+            var look = Vector2.zero;
+            bool outPressed = false, viewPressed = false, partPressed = false, touching = false, lookSeen = false;
+
+            var screen = Touchscreen.current;
+            if (screen != null)
+                foreach (var touch in screen.touches)
+                {
+                    bool began = touch.press.wasPressedThisFrame;
+                    if (!began && !touch.press.isPressed) continue;
+                    touchControls = touching = true;
+                    var position = touch.position.ReadValue();
+                    var at = Flip(position);
+                    int id = touch.touchId.ReadValue();
+                    if (began && OnMenuButton(position)) continue;
+                    if (began)
+                    {
+                        if (walker.CanGetOut && getOut.Contains(at)) outPressed = true;
+                        else if (camera_.Contains(at)) viewPressed = true;
+                        else if (ShutDoorShown && shutDoor.Contains(at)) partPressed = true;
+                        else if (lookTouch < 0) lookTouch = id;
+                        if (lookTouch != id) continue;
+                    }
+                    if (id == lookTouch)
+                    {
+                        lookSeen = true;
+                        look += touch.delta.ReadValue() * (DragDegrees / Screen.height);
+                    }
+                }
+            if (!lookSeen) lookTouch = -1;
+
+            var mouse = Mouse.current;
+            if (mouse != null)
+            {
+                bool clicked = mouse.leftButton.wasPressedThisFrame;
+                var at = Flip(mouse.position.ReadValue());
+                if (touchControls && clicked && walker.CanGetOut && getOut.Contains(at)) outPressed = true;
+                else if (touchControls && clicked && camera_.Contains(at)) viewPressed = true;
+                else if (touchControls && clicked && ShutDoorShown && shutDoor.Contains(at)) partPressed = true;
+                else if (clicked && !touching && !Application.isMobilePlatform && !OnMenuButton(mouse.position.ReadValue()))
+                    Cursor.lockState = CursorLockMode.Locked;
+                if (Cursor.lockState == CursorLockMode.Locked) look += mouse.delta.ReadValue() * MouseDegrees;
+            }
+
+            var keys = Keyboard.current;
+            if (keys != null)
+            {
+                outPressed |= keys.fKey.wasPressedThisFrame;
+                viewPressed |= keys.cKey.wasPressedThisFrame;
+                partPressed |= keys.eKey.wasPressedThisFrame;
+                if (keys.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+            }
+
+            var pad = Gamepad.current;
+            if (pad != null)
+            {
+                look += pad.rightStick.ReadValue() * (StickDegrees * Time.unscaledDeltaTime);
+                outPressed |= pad.buttonSouth.wasPressedThisFrame;
+                viewPressed |= pad.buttonWest.wasPressedThisFrame;
+                partPressed |= pad.rightShoulder.wasPressedThisFrame;
+            }
+            Look = look;
+
+            if (viewPressed && Time.unscaledTime - lastViewTap > TapGap)
+            {
+                lastViewTap = Time.unscaledTime;
+                view.Toggle();
+            }
+            if (outPressed && DoorTap() && !walker.TryGetOut())
+                Notice(walker.CanGetOut ? "No room to get out" : "Wait until the car stops");
+            if (partPressed && PartTap())
+            {
+                var door = parts.passengerDoor;
+                if (door.IsOpen || walker.CanGetOut) walker.Operate(door, !door.IsOpen);
+                else Notice("Wait until the car stops");
             }
         }
 
@@ -326,6 +414,8 @@ namespace ShortDrive
             if (doorPressed && walker.CanGetIn && DoorTap())
             {
                 walker.GetIn();
+                // A passenger starts out looking from their seat.
+                if (walker.Seat == Seat.Passenger) view.DriverView = true;
                 Move = Look = Vector2.zero;
                 notice = null;
             }
@@ -346,7 +436,9 @@ namespace ShortDrive
             return true;
         }
 
-        bool ShutDoorShown => parts != null && parts.driverDoor.IsOpen;
+        CarPart OwnDoor => Riding ? parts.passengerDoor : parts.driverDoor;
+
+        bool ShutDoorShown => parts != null && OwnDoor.IsOpen;
 
         // Screen positions start bottom left; GUI rects start top left.
         static Vector2 Flip(Vector2 at) => new(at.x, Screen.height - at.y);
@@ -400,10 +492,16 @@ namespace ShortDrive
                 string door = ShutDoorShown ? "E  close door      " : "";
                 if (walker != null && walker.CanGetOut) Prompt(h, door + "F  get out");
                 else if (ShutDoorShown) Prompt(h, door.Trim());
+                else if (Riding && Cursor.lockState != CursorLockMode.Locked) Prompt(h, "Click to look around");
                 return;
             }
             if (ShutDoorShown) Button(shutDoor, "CLOSE DOOR", false, h / 34);
             if (walker != null && walker.CanGetOut) Button(getOut, "GET OUT", false, h / 34);
+            if (Riding)
+            {
+                Button(camera_, "VIEW", false, h / 34);
+                return;
+            }
             Button(left, "<", leftHeld, h / 10);
             Button(right, ">", rightHeld, h / 10);
             Button(gas, "GAS", gasHeld, h / 20);

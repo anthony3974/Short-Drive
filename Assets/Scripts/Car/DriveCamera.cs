@@ -28,7 +28,7 @@ namespace ShortDrive
         bool started;
 
         /// <summary>Driving seen from the driver's seat rather than from behind.</summary>
-        public bool DriverView { get; private set; }
+        public bool DriverView { get; set; }
 
         public void Toggle() => DriverView = !DriverView;
 
@@ -57,6 +57,14 @@ namespace ShortDrive
             if (DriverView)
             {
                 lens.fieldOfView = 68f;
+                if (walker != null && walker.Seat == Seat.Passenger)
+                {
+                    // The other front seat, a mirror of the driver's, and free to look about from it.
+                    var eyes = target.InverseTransformPoint(driverEyes.position);
+                    eyes.x = -eyes.x;
+                    transform.SetPositionAndRotation(target.TransformPoint(eyes), target.rotation * walker.SeatLook);
+                    return;
+                }
                 transform.SetPositionAndRotation(driverEyes.position, target.rotation);
                 return;
             }

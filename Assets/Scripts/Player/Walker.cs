@@ -2,6 +2,9 @@ using UnityEngine;
 
 namespace ShortDrive
 {
+    /// <summary>Where someone is in the car, or that they are out of it.</summary>
+    public enum Seat : byte { None, Driver, Passenger }
+
     /// <summary>
     /// The player on foot, seen only through their own eyes (there is no body to draw), opening the house's doors and
     /// parts of the car, and getting in and out of it. The object stands at the feet. Input comes from <see cref="DriveInput"/> unless a test or script overrides
@@ -33,13 +36,37 @@ namespace ShortDrive
         bool overridden, overrideRun;
         Vector2 overrideMove;
 
-        public bool OnFoot { get; private set; }
+        /// <summary>
+        /// Where the player is in the car. Alone, or as the host, it's the driver's seat; the other phone's player is the
+        /// passenger, who looks about but doesn't drive.
+        /// </summary>
+        public Seat Seat { get; private set; } = Seat.Driver;
+        public bool OnFoot => Seat == Seat.None;
         /// <summary>What's in the player's hands, if anything.</summary>
         public ItemKind? Held { get; private set; }
         public readonly Needs Needs = new();
         float lastOdometer = -1f;
         public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
         public Quaternion Look => Quaternion.Euler(pitch, yaw, 0f);
+        public float Yaw => yaw;
+        public float Pitch => pitch;
+        /// <summary>Walking pace and direction, level; nothing when not on foot.</summary>
+        public Vector3 Velocity
+        {
+            get
+            {
+                if (!OnFoot || !controller.enabled) return Vector3.zero;
+                var v = controller.velocity;
+                return new Vector3(v.x, 0f, v.z);
+            }
+        }
+
+        // A passenger turns their head about in the seat, relative to the car.
+        float seatYaw, seatPitch;
+        const float SeatYawLimit = 130f, SeatPitchLimit = 60f;
+        public float SeatYaw => seatYaw;
+        public float SeatPitch => seatPitch;
+        public Quaternion SeatLook => Quaternion.Euler(seatPitch, seatYaw, 0f);
 
         /// <summary>
         /// The door of the house, or part of the car, in the middle of the view, if it's near enough to open or shut and
@@ -154,7 +181,22 @@ namespace ShortDrive
         }
 
         /// <summary>Does what the use button does when aimed at this: opens or shuts it.</summary>
-        public void Use(Openable aimed) => aimed.Toggle();
+        public void Use(Openable aimed)
+        {
+            if (aimed is CarPart part) Operate(part, !part.IsOpen);
+            else aimed.Toggle();
+        }
+
+        /// <summary>
+        /// Opens or shuts part of the car. On the other phone the car belongs to the host, so this asks it, and the part moves
+        /// when the host says so.
+        /// </summary>
+        public void Operate(CarPart part, bool open)
+        {
+            if (Together.IsGuest) Companion.Ask(part, open);
+            else if (open) part.Open();
+            else part.Close();
+        }
 
         // Whether anything solid, other than the thing itself, is in the way.
         bool Hidden(Ray ray, float distance, Transform thing)
@@ -169,8 +211,10 @@ namespace ShortDrive
                                            AtDoorway(parts.passengerDoor, PassengerSpot));
 
         // Where someone stands beside each front door, in the car's space.
-        Vector3 DriverSpot => car.transform.InverseTransformPoint(exitPoint.position);
-        Vector3 PassengerSpot => Vector3.Scale(DriverSpot, new Vector3(-1f, 1f, 1f));
+        /// <summary>Where someone stands beside the driver's door, in the car's space.</summary>
+        public Vector3 DriverSpot => car.transform.InverseTransformPoint(exitPoint.position);
+        /// <summary>Where someone stands beside the passenger's door, in the car's space.</summary>
+        public Vector3 PassengerSpot => Vector3.Scale(DriverSpot, new Vector3(-1f, 1f, 1f));
 
         bool AtDoorway(CarPart door, Vector3 spot)
         {
@@ -182,7 +226,7 @@ namespace ShortDrive
         }
 
         /// <summary>True when driving slowly enough to step out.</summary>
-        public bool CanGetOut => !OnFoot && car.Body.linearVelocity.magnitude * 3.6f <= maxExitSpeedKmh;
+        public bool CanGetOut => !OnFoot && car.Velocity.magnitude * 3.6f <= maxExitSpeedKmh;
 
         void Awake()
         {
@@ -222,15 +266,30 @@ namespace ShortDrive
         /// <summary>Puts the player on foot at a place in the scene.</summary>
         public void Stand(Vector3 feet, float heading)
         {
-            OnFoot = true;
+            Seat = Seat.None;
             Face(heading);
             MoveTo(feet);
         }
 
-        public void GetIn()
+        /// <summary>Gets in: into the driver's seat, or as the other phone's player, the passenger's.</summary>
+        public void GetIn() => Sit(Together.IsGuest ? Seat.Passenger : Seat.Driver);
+
+        /// <summary>Takes a seat. Only the driver has the wheel.</summary>
+        public void Sit(Seat seat)
         {
-            OnFoot = false;
+            Seat = seat;
             controller.enabled = false;
+            seatYaw = seatPitch = 0f;
+            if (seat == Seat.Driver) car.TakeWheel();
+        }
+
+        /// <summary>
+        /// The other phone has gone, and the car is this player's own again: a passenger moves over to the wheel, and drives on.
+        /// </summary>
+        public void TakeOver()
+        {
+            if (Seat != Seat.Passenger) return;
+            Seat = Seat.Driver;
             car.TakeWheel();
         }
 
@@ -242,16 +301,20 @@ namespace ShortDrive
         {
             if (!CanGetOut) return false;
             var body = car.transform;
+            // A passenger steps out on their own side.
+            bool rider = Seat == Seat.Passenger;
             var ways = new (Vector3 spot, CarPart door)[]
             {
-                (DriverSpot, parts.driverDoor), (PassengerSpot, parts.passengerDoor),
+                rider ? (PassengerSpot, parts.passengerDoor) : (DriverSpot, parts.driverDoor),
+                rider ? (DriverSpot, parts.driverDoor) : (PassengerSpot, parts.passengerDoor),
                 (new Vector3(0f, 0f, -3f), null), (new Vector3(0f, 0f, 3f), null),
             };
             foreach (var (spot, door) in ways)
             {
                 if (!FindFooting(body.TransformPoint(spot), out var feet) || WallBetween(feet)) continue;
-                if (door != null) door.Open();
-                car.Park();
+                if (door != null) Operate(door, true);
+                // The driver leaving parks the car. A passenger leaving doesn't stop the driver.
+                if (!rider) car.Park();
                 var forward = body.forward;
                 Stand(feet, Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg);
                 return true;
@@ -316,9 +379,15 @@ namespace ShortDrive
         {
             // The meters move with the car, wherever the player is.
             float odometer = car.Odometer;
-            if (lastOdometer >= 0f) Needs.Drive(odometer - lastOdometer);
+            // A car that's jumped (the host's, when this phone joins) hasn't been driven that far in a frame.
+            if (lastOdometer >= 0f && odometer - lastOdometer < 50f) Needs.Drive(odometer - lastOdometer);
             lastOdometer = odometer;
             Remind();
+            if (Seat == Seat.Passenger && !overridden && input != null)
+            {
+                seatYaw = Mathf.Clamp(seatYaw + input.Look.x, -SeatYawLimit, SeatYawLimit);
+                seatPitch = Mathf.Clamp(seatPitch - input.Look.y, -SeatPitchLimit, SeatPitchLimit);
+            }
             if (!OnFoot) return;
             var move = Vector2.zero;
             bool run = false;

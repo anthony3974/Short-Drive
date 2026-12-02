@@ -118,7 +118,7 @@ namespace ShortDrive
             rpm = Mathf.Lerp(rpm, target, 6f * dt);
 
             bool running = !car.Parked && !car.OutOfFuel && !car.Frozen;
-            float throttle = running ? Mathf.Abs(car.input != null ? car.input.Throttle : 0f) : 0f;
+            float throttle = running ? Mathf.Abs(car.PedalForSound) : 0f;
             throttleSmooth = Mathf.MoveTowards(throttleSmooth, throttle, 4f * dt);
             volume = Mathf.MoveTowards(volume, running ? 0.22f + 0.28f * throttleSmooth : 0f, 1.5f * dt);
 

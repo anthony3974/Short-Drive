@@ -90,9 +90,9 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
 - **Milestones:**
   1. ✅ Connect: a Host and Join screen. The host starts a game, the client finds it by discovery or the join code.
   2. ✅ Same world: the seed is sent at join and both phones build the same road and buildings.
-  3. See each other: both people on foot, in sync.
-  4. The car: the client sees the car move smoothly (interpolation tuned until it doesn't jitter at driving speed).
-  5. Get in and out: two seats, with positions relative to the car while inside.
+  3. ✅ See each other: both people on foot, in sync.
+  4. ✅ The car: the client sees the car move smoothly (interpolation tuned until it doesn't jitter at driving speed).
+  5. ✅ Get in and out: two seats, with positions relative to the car while inside.
   6. Shared interactions: doors, trunk, items and meters, all through the host.
   7. Disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
   8. Test on a real drive, with two phones in a moving car.
@@ -109,6 +109,27 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   - Discovery asks on this network's own broadcast address (the all-networks one can go out the mobile data connection on a phone).
   - Tested by `Tests/TogetherTests.cs` in the editor, and by `Tools/test-together.sh`, which plays two or three copies of a Linux
     build against each other: world digests match, finding by broadcast, wrong version, full game, either side leaving.
+- **Built so far (milestones 3 to 5):**
+  - `Companion` (a scene object) sends about twenty times a second, unreliably so a late one never holds up the next: where this
+    player is (in the world's own numbers, since each phone's scene origin moves about differently), which seat they are in, and
+    where they look. The host also sends the car: pose, velocity, steering, pedal, fuel, distance and which parts are open.
+    Seat is sent in every report, not once, so a lost report mends itself.
+  - `Timeline` plays reports back a tenth of a second late, between the two that surround that moment. Its clock follows the
+    quickest reports (late ones barely move it), so jitter doesn't show. If reports stop it carries on at the last speed for a
+    quarter of a second, then holds. In the two-copy test the car is shown within 1% of its real speed on average, and 6% at worst.
+  - The car on the other phone is `CarController.Remote`: no physics, wheel colliders off, moved by the host's reports. Its wheels
+    turn and roll from the steering and speed, and its engine sound, fuel gauge and distance come from the host's.
+  - A phone that joins arrives beside the host, or beside the passenger door if the host is driving, with the land there built at
+    once (`WorldStreamer.Arrive`).
+  - Seats: the host takes the driver's seat; the other player is always the passenger and only looks about (limited to 130 degrees
+    sideways, 60 up or down). A person in a seat is drawn at that seat's eye point, which is the driver's mirrored, as a child of the
+    car, so it moves with the car and never slides. A passenger leaving doesn't park the car.
+  - The other phone's open/shut requests for the car's doors, hood and trunk go to the host (`PartMessage`), which refuses to open
+    anything above 12 km/h. The part moves when the host's next report says so, so the car's state has one owner.
+  - If the host goes, the car is the other phone's own again, and a passenger moves to the wheel.
+  - Tests: `Tests/SharedTests.cs` plays one side and is told what the other would say; `Tools/test-together.sh` has two copies walk
+    about, and one drive with the other riding, checking positions, seats and how steadily the car is shown.
+  - Not shared yet (milestone 6): house doors, items, what is in the trunk, the till drawers and the meters.
 - **Open questions:**
   - Whether the meters stay one shared set (the current plan) or become one per player.
   - Whether the client may sit in the driver's seat while the host is out (easy to allow; the car only moves when the host drives).
@@ -151,6 +172,16 @@ New checks only; the earlier ones are done and are tracked in the test-list arti
 - [ ] The same with one phone's hotspot (the other phone on it, and the host being the hotspot phone, then the other way round).
 - [ ] If the list stays empty on some network, typing the host's join code (such as `42`) and pressing JOIN works.
 - [ ] Stopping the game on one phone gives the other "Lost the other phone", and it can carry on alone or join again.
+- [ ] Two phones together, both on foot: each sees the other as a blue figure that walks and turns with them, with no stepping.
+      The phone that joins starts beside the host, wherever the host is.
+- [ ] The host gets in and drives. The other phone sees the car move smoothly, with its wheels turning, and the steering wheel
+      and the speed and fuel gauges match the host's. Look for jerks at 50 and 100 km/h, and on a hotspot.
+- [ ] The other player opens a front door of the parked car (**E** or OPEN), gets in (**F** or GET IN), and sits in the passenger's
+      seat looking about by dragging or with the mouse. The host sees them in the seat. The host also sees them sitting still
+      as the car drives off, with no sliding when it brakes or turns.
+- [ ] The other player can't get out while the car moves ("Wait until the car stops"), and gets out at their own door when it has stopped.
+- [ ] While the other player is in the car, the host gets out and walks about; the car stays still and the passenger stays in.
+- [ ] Stop the game on the host while the other phone is riding: that phone gets the wheel and can drive on alone.
 - [ ] Tapping TOGETHER, walking and the car's touch buttons don't fight: the button works while walking, and nothing moves under the open screen.
 - [ ] With the trunk open, **F** puts what you hold in it or takes the last thing out, and **E** shuts it with food inside.
 - [ ] Looking through the windscreen from the driver's seat, the sky is clear, with no grey haze.

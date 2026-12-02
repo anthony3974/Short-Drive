@@ -61,7 +61,8 @@ tank, tyre noise that grows with speed, and a soft wind.
 ## Play together
 
 Two phones can share one world over the same wifi, or one phone's hotspot. No internet is needed. This is the first part
-of the plan in [PLAN.md](PLAN.md): the phones connect and build the same world. Seeing each other and sharing the car come next.
+of the plan in [PLAN.md](PLAN.md): the phones connect, build the same world, see each other and share the car. Opening things
+together (house doors, the trunk's contents, items) comes next.
 
 Press **TOGETHER** at the top left (or **T** on a keyboard).
 
@@ -70,8 +71,13 @@ Press **TOGETHER** at the top left (or **T** on a keyboard).
   find each other, type the host's code (the last number of its address, so `42` means `192.168.1.42` when this phone is on
   `192.168.1.x`) or a whole address, and press JOIN.
 
-A phone that joins starts again in the host's world, built from the host's seed. One host and one other phone at most.
-If the other phone leaves, or the host stops, the other phone just plays on alone.
+A phone that joins starts again in the host's world, built from the host's seed, and arrives beside the host. One host and one
+other phone at most. If the other phone leaves, or the host stops, the other phone just plays on alone.
+
+Both of you walk about and see each other as a plain blue figure. **The host drives.** The other player gets in the passenger's
+seat (through either front door, opened from outside), looks about from it, and gets out when the car has nearly stopped.
+They can open and shut the car's doors and trunk, which the host's phone decides. The car on the other phone is only a picture
+that follows the host's: it moves a tenth of a second late, but smoothly.
 
 ## Build for a phone
 
@@ -142,7 +148,9 @@ scene, so put values you want to keep in `CarController.cs`.
 | `Scripts/Car/` | Car physics, the parts that open, all controls and the camera |
 | `Scripts/Player/Walker.cs` | Walking, aiming at things that open, and getting in and out |
 | `Scripts/Net/Together.cs` | Playing together: host, search, join, leave. Lives across scene reloads, made when first asked for |
-| `Scripts/Net/TogetherNetwork.cs`, `TogetherDiscovery.cs` | Mirror's network manager and LAN discovery, set up for two phones, and what they say to each other |
+| `Scripts/Net/TogetherNetwork.cs`, `TogetherDiscovery.cs` | Mirror's network manager and LAN discovery, set up for two phones, and the messages they send |
+| `Scripts/Net/Companion.cs`, `Timeline.cs`, `PersonBody.cs` | Keeps the other player and the car in step: what each phone sends, the smooth playback of what's heard, and the other player's body |
+| `Scripts/Net/TogetherScript.cs` | Parts a phone plays by itself (walk, get in, drive) for the two-copy test |
 | `Scripts/Net/TogetherMenu.cs`, `Scripts/Ui.cs` | The play-together screen, and the boxes and text it's drawn from |
 | `Scripts/Net/JoinCode.cs`, `WorldDigest.cs` | Join codes and this phone's addresses; a fingerprint of a world, to check two phones built the same one |
 | `Assets/Mirror/` | [Mirror](https://github.com/MirrorNetworking/Mirror) (MIT licence, v96.11.6), copied in without its examples and tests; only the KCP transport is used |
@@ -157,12 +165,14 @@ Window > General > Test Runner > PlayMode. An autopilot checks acceleration and 
 ground is checked never to cover the road. Walking tests cover opening each part, getting in and out, leaving the car far
 behind, and the keyboard and touch controls. House tests cover each door, getting out in the garage, and walking from the
 living room to the car and driving it onto the road. Together tests cover the join codes, the world a joining phone builds,
-and the screen. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.
+and the screen. Shared tests cover the smooth playback of a late car, the messages, arriving beside the host, the passenger's seat
+and the host seeing the other player. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.
 
 Mirror can only be one host or one client in a program, so two phones talking can't be tested inside the editor. Instead,
 `Tools/test-together.sh` builds a Linux player and runs two or three copies of it against each other on this computer:
-joining, finding by broadcast, joining a different world, a different version, a full game, and either side leaving. With the
-editor closed:
+joining, finding by broadcast, joining a different world, a different version, a full game, and either side leaving. Then two
+copies walk about and each checks where the other is, and one drives the car with the other riding beside, measuring how
+steadily the car is shown. With the editor closed:
 
 ```bash
 Tools/test-together.sh                 # builds Builds/Linux/ShortDrive.x86_64 first

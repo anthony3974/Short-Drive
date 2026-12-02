@@ -121,9 +121,15 @@ namespace ShortDrive
             var at = Focus.position;
             if (Mathf.Abs(at.x) < originShiftDistance && Mathf.Abs(at.z) < originShiftDistance) return;
 
-            // Whole tiles, so tile corners stay on round numbers.
-            var shift = new Vector3(Mathf.Round(at.x / TileBuilder.Size) * TileBuilder.Size, 0f,
-                Mathf.Round(at.z / TileBuilder.Size) * TileBuilder.Size);
+            ShiftBy(WholeTiles(at));
+        }
+
+        // Whole tiles, so tile corners stay on round numbers.
+        static Vector3 WholeTiles(Vector3 at) => new(Mathf.Round(at.x / TileBuilder.Size) * TileBuilder.Size, 0f,
+            Mathf.Round(at.z / TileBuilder.Size) * TileBuilder.Size);
+
+        void ShiftBy(Vector3 shift)
+        {
             OriginX += shift.x;
             OriginZ += shift.z;
             foreach (var piece in land.Values) Position(piece);
@@ -131,6 +137,19 @@ namespace ShortDrive
             PositionHome();
             car.Shift(-shift);
             if (walker != null) walker.Shift(-shift);
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>
+        /// Puts the player on foot at a place in the world, however far from here, with the land round it built at once.
+        /// This is how a phone that joins arrives where the other player is.
+        /// </summary>
+        public void Arrive(double x, double z, float y, float heading)
+        {
+            var at = new Vector3((float)(x - OriginX), y, (float)(z - OriginZ));
+            if (Mathf.Abs(at.x) >= originShiftDistance || Mathf.Abs(at.z) >= originShiftDistance) ShiftBy(WholeTiles(at));
+            walker.Stand(new Vector3((float)(x - OriginX), y, (float)(z - OriginZ)), heading);
+            Stream(int.MaxValue);
             Physics.SyncTransforms();
         }
 

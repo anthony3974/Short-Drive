@@ -75,6 +75,35 @@ check() { # check DESCRIPTION ACTUAL EXPECTED
 contains() { # contains DESCRIPTION TEXT NEEDLE
     if [[ "$2" == *"$3"* ]]; then echo "  ok    $1"; else echo "  FAIL  $1: '$2' lacks '$3'"; FAILED=1; fi
 }
+near() { # near DESCRIPTION "x,z" "x,z" METRES
+    local far
+    far="$(python3 -c "
+import sys
+try:
+    a=[float(v) for v in sys.argv[1].split(',')]; b=[float(v) for v in sys.argv[2].split(',')]
+    print(round(((a[0]-b[0])**2+(a[1]-b[1])**2)**0.5, 2))
+except Exception:
+    print('nan')" "$2" "$3")"
+    if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) <= float(sys.argv[2]) else 1)" "$far" "$4" 2>/dev/null; then
+        echo "  ok    $1 (${far} m apart)"
+    else
+        echo "  FAIL  $1: '$2' and '$3' are $far m apart, more than $4"; FAILED=1
+    fi
+}
+below() { # below DESCRIPTION NUMBER LIMIT
+    if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) < float(sys.argv[2]) else 1)" "$2" "$3" 2>/dev/null; then
+        echo "  ok    $1 ($2)"
+    else
+        echo "  FAIL  $1: $2 is not below $3"; FAILED=1
+    fi
+}
+above() { # above DESCRIPTION NUMBER LIMIT
+    if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > float(sys.argv[2]) else 1)" "$2" "$3" 2>/dev/null; then
+        echo "  ok    $1 ($2)"
+    else
+        echo "  FAIL  $1: $2 is not above $3"; FAILED=1
+    fi
+}
 nonempty() {
     if [[ -n "$2" ]]; then echo "  ok    $1"; else echo "  FAIL  $1: nothing there"; FAILED=1; fi
 }
@@ -170,6 +199,42 @@ start client -together-search -together-seconds 8 -together-menu $(shot client-s
 finish
 check "still looking" "$(field client state)" Searching
 check "found none" "$(field client games)" 0
+
+echo "Two phones walk about and see each other"
+start host -together-host -together-seed 31 -together-script stroll -together-seconds 40
+sleep 7
+start client -together-join 127.0.0.1 -together-script stroll -together-seconds 30
+finish
+check "the host met the other" "$(field host met)" yes
+check "the other met the host" "$(field client met)" yes
+check "the host sees the other as a person" "$(field host peerSeat)" None
+near "the host sees where the other is" "$(field host peer)" "$(field client me)" 0.7
+near "the other sees where the host is" "$(field client peer)" "$(field host me)" 0.7
+above "the other moved from beside the host" "$(python3 -c "import sys; a=[float(v) for v in sys.argv[1].split(',')]; b=[float(v) for v in sys.argv[2].split(',')]; print(((a[0]-b[0])**2+(a[1]-b[1])**2)**0.5)" "$(field host me)" "$(field client me)")" 3
+
+echo "One drives and the other rides"
+start host -together-host -together-seed 31 -together-script lead -together-seconds 75
+sleep 7
+start client -together-join 127.0.0.1 -together-script ride -together-seconds 65
+finish
+check "host met the other" "$(field host met)" yes
+check "host got to the door" "$(field host atDoor)" yes
+check "the other got in beside" "$(field host boarded)" yes
+check "the other is a passenger" "$(field client seated)" Passenger
+above "host reached speed" "$(field host topSpeedKmh)" 40
+check "host's car is its own" "$(field host carRemote)" False
+check "the other's car is only shown" "$(field client carRemote)" True
+check "host stopped" "$(field host stopped)" yes
+check "host got out" "$(field host out)" yes
+check "the other saw the host get out" "$(field client peerSeat)" None
+check "the other got out" "$(field client out)" yes
+check "the other is on foot" "$(field client seatAfter)" None
+near "both see the car in the same place" "$(field client car)" "$(field host car)" 0.5
+near "the host sees where the other got out" "$(field host peer)" "$(field client me)" 0.7
+check "nothing stayed open at speed" "$(field client doorOpenAtSpeed)" no
+above "the car was measured while it drove" "$(field client shownWindows)" 40
+below "the car is shown at the speed it goes, on average" "$(field client shownAvgError)" 0.1
+below "and never in jumps" "$(field client shownWorstError)" 0.5
 
 if [[ -n "$SHOTS" ]]; then
     start idle -together-idle -together-seconds 8 -together-menu $(shot start-screen)

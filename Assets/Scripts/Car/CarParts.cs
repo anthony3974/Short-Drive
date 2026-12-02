@@ -53,7 +53,8 @@ namespace ShortDrive
 
         void Update()
         {
-            if (car.Body.linearVelocity.magnitude * 3.6f <= shutAboveKmh) return;
+            // On the other phone the host says what's open.
+            if (car.Remote || car.Velocity.magnitude * 3.6f <= shutAboveKmh) return;
             foreach (var part in All) part.Close();
         }
     }

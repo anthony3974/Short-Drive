@@ -46,6 +46,12 @@ namespace ShortDrive
         static Together instance;
 
         public static bool Exists => instance != null;
+        /// <summary>This phone has joined someone else's game.</summary>
+        public static bool IsGuest => Pretend is Role role ? role == Role.Guest : instance != null && instance.State == TogetherState.Joined;
+        /// <summary>This phone is running a game.</summary>
+        public static bool IsHost => Pretend is Role role ? role == Role.Host : instance != null && instance.State == TogetherState.Hosting;
+        /// <summary>Only a test sets this: act as one side of a game without a network, and be told about the other by hand.</summary>
+        public static Role? Pretend;
 
         public static Together Instance
         {
@@ -101,6 +107,8 @@ namespace ShortDrive
         public int protocol = Protocol;
         /// <summary>The most other phones connected at once while hosting.</summary>
         public int PeakPlayers { get; private set; }
+        /// <summary>Things a scripted run wants to put in its report.</summary>
+        public Dictionary<string, string> Notes { get; } = new();
 
         TogetherNetwork net;
         TogetherDiscovery advertiser, finder;
@@ -111,6 +119,7 @@ namespace ShortDrive
         {
             instance = null;
             PendingSeed = null;
+            Pretend = null;
         }
 
         void Awake()
@@ -323,10 +332,12 @@ namespace ShortDrive
             if (int.TryParse(Value("-together-seed"), out int number)) PendingSeed = number;
             bool host = Flag("-together-host"), search = Flag("-together-search"), idle = Flag("-together-idle");
             string join = Value("-together-join");
+            string script = Value("-together-script");
             if (!host && !search && !idle && join == null) return;
 
             var together = Instance;
             if (int.TryParse(Value("-together-protocol"), out int version)) together.protocol = version;
+            if (script != null) together.StartCoroutine(TogetherScript.Run(together, script, host));
             together.StartCoroutine(together.Scripted(host, search, join, Flag("-together-menu"), Value("-together-report"),
                 Value("-together-shot"), float.TryParse(Value("-together-seconds"), out float seconds) ? seconds : 15f));
         }
@@ -386,6 +397,28 @@ namespace ShortDrive
                 text.AppendLine("world=" + WorldDigest.Of(world.Shape));
                 text.AppendLine("built=" + WorldDigest.Built(world));
             }
+            var companion = Companion.Current;
+            if (companion != null)
+            {
+                var walker = companion.walker;
+                var car = companion.car;
+                double ox = companion.world.OriginX, oz = companion.world.OriginZ;
+                text.AppendLine("role=" + companion.Role);
+                text.AppendLine("seat=" + walker.Seat);
+                text.AppendLine($"me={ox + walker.transform.position.x:0.00},{oz + walker.transform.position.z:0.00}");
+                text.AppendLine($"car={ox + car.transform.position.x:0.00},{oz + car.transform.position.z:0.00}");
+                text.AppendLine("carRemote=" + car.Remote);
+                text.AppendLine("peerHere=" + companion.PeerHere);
+                text.AppendLine("peerSeat=" + companion.PeerSeat);
+                if (companion.HeardPlayers > 0)
+                {
+                    var peer = companion.LastHeard;
+                    text.AppendLine($"peer={peer.x:0.00},{peer.z:0.00}");
+                }
+                text.AppendLine($"sent={companion.Sent} heardPlayers={companion.HeardPlayers} heardCars={companion.HeardCars}");
+                text.AppendLine("arrivals=" + companion.Arrivals);
+            }
+            foreach (var note in Notes) text.AppendLine(note.Key + "=" + note.Value);
             return text.ToString();
         }
     }

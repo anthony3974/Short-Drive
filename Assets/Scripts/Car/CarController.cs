@@ -58,6 +58,8 @@ namespace ShortDrive
         float overrideThrottle, overrideSteer;
         bool overrideHandbrake;
         float parkedFor;
+        Vector3 remoteVelocity, resumeVelocity;
+        float remoteThrottle, spinAngle;
 
         public Rigidbody Body => body;
         /// <summary>How far the front wheels are turned now, in degrees, positive to the right.</summary>
@@ -68,9 +70,18 @@ namespace ShortDrive
         /// A parked car that has come to rest is held where it is, so it can't creep down a slope, or fall when the land
         /// under it is unloaded because the player walked away.
         /// </summary>
-        public bool Frozen => body.isKinematic;
+        public bool Frozen => body.isKinematic && !Remote;
+        /// <summary>
+        /// Another phone's car, shown here: it is told where to be and does no physics of its own. Its wheels are off and the
+        /// body only follows.
+        /// </summary>
+        public bool Remote { get; private set; }
+        /// <summary>How fast it's going, as a vector. A remote car takes this from what the host says.</summary>
+        public Vector3 Velocity => Remote ? remoteVelocity : body.linearVelocity;
+        /// <summary>How hard the pedal is pressed (negative for reverse), for the engine's sound.</summary>
+        public float PedalForSound => Remote ? remoteThrottle : input != null ? input.Throttle : 0f;
         /// <summary>Forward speed; negative in reverse.</summary>
-        public float SpeedKmh => body == null ? 0f : Vector3.Dot(body.linearVelocity, transform.forward) * 3.6f;
+        public float SpeedKmh => body == null ? 0f : Vector3.Dot(Velocity, transform.forward) * 3.6f;
         public float Odometer { get; private set; }
         public float Fuel { get; private set; } = -1f;
         public float FuelFraction => Mathf.Clamp01(Fuel / tankLitres);
@@ -131,7 +142,61 @@ namespace ShortDrive
             if (!body.isKinematic) return;
             body.isKinematic = false;
             body.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            body.linearVelocity = resumeVelocity;
+            resumeVelocity = Vector3.zero;
             body.WakeUp();
+        }
+
+        /// <summary>
+        /// Makes this the car of the host's game: it stops doing physics and is moved by <see cref="ApplyRemote"/>. Its wheel
+        /// colliders are switched off, as nothing is driving them.
+        /// </summary>
+        public void BecomeRemote()
+        {
+            if (Remote) return;
+            Freeze();
+            body.interpolation = RigidbodyInterpolation.None;
+            foreach (var wheel in wheels) wheel.enabled = false;
+            Remote = true;
+            remoteVelocity = Vector3.zero;
+        }
+
+        /// <summary>Back to being a car of this phone's own, parked where it is and going on at the speed it had.</summary>
+        public void BecomeLocal()
+        {
+            if (!Remote) return;
+            Remote = false;
+            resumeVelocity = remoteVelocity;
+            remoteVelocity = Vector3.zero;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            foreach (var wheel in wheels) wheel.enabled = true;
+            Park();
+        }
+
+        /// <summary>Puts a remote car where the host says it is.</summary>
+        public void ApplyRemote(Vector3 position, Quaternion rotation, Vector3 velocity, float steer, float throttle,
+            float fuel, float odometer, bool parked)
+        {
+            transform.SetPositionAndRotation(position, rotation);
+            remoteVelocity = velocity;
+            steerAngle = steer;
+            remoteThrottle = throttle;
+            Fuel = fuel;
+            Odometer = odometer;
+            Parked = parked;
+        }
+
+        // A remote car's wheels turn with the steering and roll at the speed of the road; the springs aren't shown. A wheel
+        // collider's pose, which the meshes follow on a car of this phone's own, is the car's turn, then the steering, then the roll.
+        void PoseRemoteWheels()
+        {
+            spinAngle = Mathf.Repeat(spinAngle + SpeedKmh / 3.6f / wheels[0].radius * Mathf.Rad2Deg * Time.deltaTime, 360f);
+            for (int i = 0; i < wheelMeshes.Length; i++)
+            {
+                float turn = i < 2 ? steerAngle : 0f;
+                wheelMeshes[i].rotation = transform.rotation * Quaternion.Euler(0f, turn, 0f) *
+                                          Quaternion.Euler(spinAngle, 0f, 0f);
+            }
         }
 
         /// <summary>Stands the car on the road at a world Z, facing along it (+Z), stopped.</summary>
@@ -248,6 +313,11 @@ namespace ShortDrive
         void Update()
         {
             TurnSteeringWheel();
+            if (Remote)
+            {
+                PoseRemoteWheels();
+                return;
+            }
             // Frozen wheels keep their last pose: with no land under them they would drop.
             if (body.isKinematic) return;
             for (int i = 0; i < wheels.Length; i++)

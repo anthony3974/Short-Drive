@@ -407,6 +407,12 @@ namespace ShortDrive.EditorTools
             walker.input = input;
             input.together = new GameObject("Together Menu").AddComponent<TogetherMenu>();
 
+            var companion = new GameObject("Companion").AddComponent<Companion>();
+            companion.world = world;
+            companion.walker = walker;
+            companion.car = car;
+            companion.view = view;
+
             var sky = AssetDatabase.LoadAssetAtPath<Material>($"{WorldMaterialFolder}/Sky.mat");
             if (sky == null)
             {
