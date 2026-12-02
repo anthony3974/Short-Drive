@@ -29,21 +29,30 @@ namespace ShortDrive
             bool food = kind == ItemKind.Food;
             var item = new GameObject(kind.Name());
             item.transform.SetParent(parent, false);
-            item.transform.localPosition = at;
-            // Food is a tin or a box of something, by spot; water is a bottle with a cap and a label.
+            // A few millimetres up, so the glass base doesn't lie in the same plane as the shelf it stands on.
+            item.transform.localPosition = at + Vector3.up * 0.003f;
+            // Food is a tin, a box or a jar of something, by spot; water is a bottle with a cap and a label.
             if (!food)
             {
+                // No two pieces share a top or a bottom, or they'd fight over the same pixels.
                 Cyl(item, 0f, 0.17f, 0.04f, m.glass);                   // bottle
-                Cyl(item, 0.01f, 0.1f, 0.0415f, m.tile);                // water
+                Cyl(item, 0.01f, 0.1f, 0.035f, m.tile);                 // water
                 Cyl(item, 0.17f, 0.05f, 0.017f, m.glass);               // neck
                 Cyl(item, 0.22f, 0.04f, 0.021f, m.white);               // cap
-                Cyl(item, 0.06f, 0.05f, 0.043f, m.white);               // label
+                Cyl(item, 0.04f, 0.05f, 0.0415f, m.white);              // label
             }
-            else if (spot % 2 == 0)
+            else if (spot % 3 == 0)
             {
                 Cyl(item, 0f, 0.11f, 0.04f, m.steel);                   // tin
                 Cyl(item, 0.025f, 0.06f, 0.0415f, m.roof);              // label
                 Cyl(item, 0.105f, 0.008f, 0.043f, m.concrete);          // rim
+            }
+            else if (spot % 3 == 2)
+            {
+                Cyl(item, 0f, 0.13f, 0.042f, m.glass);                  // jar
+                Cyl(item, 0.01f, 0.1f, 0.037f, m.wall);                 // what's in it
+                Cyl(item, 0.13f, 0.025f, 0.044f, m.roof);               // lid
+                Cyl(item, 0.03f, 0.05f, 0.0435f, m.white);              // label
             }
             else
             {
@@ -84,6 +93,7 @@ namespace ShortDrive
             Object.DestroyImmediate(part.GetComponent<Collider>());
             part.transform.SetParent(item.transform, false);
             part.GetComponent<MeshRenderer>().sharedMaterial = material;
+            TileBuilder.SeeThrough(part.GetComponent<MeshRenderer>());
             return part;
         }
 

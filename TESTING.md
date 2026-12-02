@@ -34,6 +34,10 @@ Everything built since the first playtest that hasn't been tried by hand. Tick w
 
 - [x] The new shape, mirrors and red paint look good up close.
 - [x] All four doors, the hood and the trunk open and shut when you look at them and press **E**.
+- [ ] With the trunk open, **F** puts what you hold in it or takes the last thing out, and **E** shuts it with food inside.
+- [ ] Looking through the windscreen from the driver's seat, the sky is clear, with no grey haze.
+- [ ] Shop and gas station counters have a till: **E** slides the drawer out and in. Every item on a shelf can be taken.
+- [ ] Mirrors, sinks and the shower door don't shimmer or show stripes as you move.
 - [x] Open parts shut on their own once you drive faster than 12 km/h.
 - [x] You can only get in through an open front door.
 - [x] While driving slowly, **E** opens and shuts your own door.

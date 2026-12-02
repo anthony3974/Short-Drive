@@ -88,6 +88,9 @@ namespace ShortDrive
             // A glass door on the shower, hinged at the wall and swinging out into the bathroom.
             home.showerDoor = SwingDoor(root.transform, m, m.glass, "Shower Door", "shower door",
                 new Vector2(0.2f, 11.8f), new Vector2(1.08f, 11.8f), new Vector2(0.2f, 10.92f));
+            // Glass is drawn from both sides, so a leaf lying flat against the wall would fight the wall for the same
+            // pixels. It stops short of that, a little off the wall.
+            home.showerDoor.openAngle *= 0.88f;
             return home;
         }
 
@@ -170,7 +173,9 @@ namespace ShortDrive
             float centre = (o.From + o.To) * 0.5f, thin = -(far - near) * 0.5f;
             Bar(centre - frame * 0.4f, centre + frame * 0.4f, o.Sill + frame, o.Head - frame, thin + 0.025f, m.trim,
                 false);
-            Bar(o.From + frame, o.To - frame, o.Sill + frame, o.Head - frame, thin + 0.008f, m.glass, true);
+            // The pane runs a centimetre under the frame round it, so its edges don't lie in the frame's faces.
+            Bar(o.From + frame - 0.01f, o.To - frame + 0.01f, o.Sill + frame - 0.01f, o.Head - frame + 0.01f,
+                thin + 0.008f, m.glass, true);
         }
 
         static void Floors(Boxes b, TileBuilder.Materials m)
@@ -259,8 +264,9 @@ namespace ShortDrive
             for (int i = 0; i <= bays; i++)
             {
                 float x = Mathf.Lerp(from, to - post, (float)i / bays);
-                foreach (float y in new[] { back + 0.01f, front - post })
-                    b.Box(x, x + post, y, y + post, 0f, 2.1f, _ => m.steel, true);
+                // A few millimetres bigger than the boards they hold, so no two faces share a plane.
+                foreach (float y in new[] { back + 0.01f, front - post + 0.01f })
+                    b.Box(x - 0.005f, x + post + 0.005f, y, y + post, 0f, 2.1f, _ => m.steel, true);
             }
             foreach (float height in new[] { 0.3f, 0.85f, 1.4f, 1.95f })
                 b.Box(from, to, back, front, height, height + 0.04f, _ => m.wood, true);
@@ -343,7 +349,8 @@ namespace ShortDrive
 
             // Bathroom: shower, toilet, sink and mirror.
             Part(0.2f, 1.1f, 11.8f, 12.7f, 0f, 0.08f, m.white);
-            Part(1.08f, 1.1f, 11.8f, 12.7f, 0.08f, 1.9f, m.glass);
+            // The glass runs a little into the tray and the wall, rather than ending exactly on them.
+            Part(1.08f, 1.1f, 11.8f, 12.72f, 0.07f, 1.9f, m.glass);
             Part(0.24f, 0.28f, 12.2f, 12.3f, 1.8f, 1.95f, m.steel, false);
             Part(1.82f, 2.02f, 12.2f, 12.5f, 0f, 0.26f, m.white, false);
             Part(1.72f, 2.12f, 12.05f, 12.5f, 0.26f, 0.42f, m.white);
@@ -385,7 +392,8 @@ namespace ShortDrive
             var boxes = new Boxes(door.transform, "Leaf");
             var leaf = Slab(0.01f, length + 0.01f, -thick, 0f, Floor + 0.005f, DoorHead - 0.01f);
             boxes.Local(leaf, _ => face, false);
-            foreach (var (from, to) in new[] { (-thick - 0.05f, -thick), (0f, 0.05f) })
+            // The handles run a centimetre into the leaf, so they don't lie in the same plane as its glass faces.
+            foreach (var (from, to) in new[] { (-thick - 0.05f, -thick + 0.01f), (-0.01f, 0.05f) })
                 boxes.Local(Slab(length - 0.13f, length - 0.07f, from, to, Floor + 0.97f, Floor + 1.03f), _ => m.steel,
                     false);
             boxes.Finish();
@@ -538,8 +546,7 @@ namespace ShortDrive
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
                     var renderer = go.AddComponent<MeshRenderer>();
                     renderer.sharedMaterial = pair.Key;
-                    if (pair.Key.renderQueue >= (int)RenderQueue.Transparent)
-                        renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    TileBuilder.SeeThrough(renderer);
                 }
             }
         }

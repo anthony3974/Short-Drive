@@ -246,6 +246,18 @@ namespace ShortDrive
             return box;
         }
 
+        /// <summary>
+        /// Makes a see-through surface (glass) cast no shadow and take none. A thin pane lit through the sun's shadow map
+        /// shows stripes that crawl as the camera moves.
+        /// </summary>
+        internal static void SeeThrough(Renderer renderer)
+        {
+            var material = renderer.sharedMaterial;
+            if (material == null || material.renderQueue < (int)UnityEngine.Rendering.RenderQueue.Transparent) return;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+        }
+
         static float Range(System.Random random, float min, float max) =>
             min + (float)random.NextDouble() * (max - min);
 

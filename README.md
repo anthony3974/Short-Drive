@@ -26,6 +26,7 @@ On foot, seen through your own eyes:
 | Look | Mouse (click first, Esc lets go) | Right stick | Drag anywhere else |
 | Open or shut what's in the middle of the view: a house door, or the car's door, hood or trunk | E | X | OPEN / CLOSE button |
 | Get in, by an open front door | F | A | GET IN |
+| With the trunk open: put what you hold in it, or take the last thing out | F | A | STOW |
 
 Driving:
 
@@ -43,7 +44,7 @@ The car's doors, hood and trunk swing shut on their own above 12 km/h.
 
 The tank holds 45 L and lasts about 9 km. An empty tank stops the car. Every third building along the road is a gas station:
 about two in five of the others are abandoned shops with a little food and water on the shelves. Look at a tin or bottle and
-press the use button to take it, then open the trunk and press it again to put it in, or to take something out. There is
+press the use button to take it, then open the trunk (E) and press the stow button (F) to put it in, or to take something out. E only opens and shuts the trunk, so you can close it with food inside. There is
 some food and water at home too, on the kitchen counter and the garage shelves.
 
 Food and water meters drain as you drive, and the need for the toilet builds up. Nothing bad happens when they run out: it's
@@ -97,7 +98,7 @@ and the values are kept after you stop.
 | Road | width, how far and how often it bends, how much it rises and falls, straight start |
 | Land | big hills, small bumps, level verge beside the road, how quickly hills rise from it |
 | Scenery | rocks, cacti and scrub per 96 m square, distance between buildings |
-| View | `viewDistance`, the biggest cost on a phone. The fog (Lighting settings, ends at 370 m) must close before it |
+| View | `viewDistance`, the biggest cost on a phone. The fog (Lighting settings, 220 to 375 m) must close before it |
 
 The car's power, top speed, brakes and steering are on the **Car** object's `CarController`. `Set Up Project` rebuilds the
 scene, so put values you want to keep in `CarController.cs`.
@@ -134,3 +135,8 @@ Window > General > Test Runner > PlayMode. An autopilot checks acceleration and 
 ground is checked never to cover the road. Walking tests cover opening each part, getting in and out, leaving the car far
 behind, and the keyboard and touch controls. House tests cover each door, getting out in the garage, and walking from the
 living room to the car and driving it onto the road. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.
+
+`Tools/run-tests.sh [filter] [--pictures DIR]` runs them in batch mode with the sound routed to nothing, so music and videos
+on your PC keep playing. `RenderChecks` photographs the shops, gas stations, plain buildings and the house, renders each view
+twice a hair apart to flag shimmering surfaces (red maps are saved with the pictures), and lists any two faces sharing a
+surface. Set `NO_SSAO=1` to take ambient occlusion out of those pictures.
