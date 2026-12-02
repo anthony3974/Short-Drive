@@ -274,6 +274,7 @@ namespace ShortDrive.EditorTools
             cabin.size = new Vector3(1.30f, 0.52f, 1.80f);
 
             var car = root.AddComponent<CarController>();
+            car.steeringWheel = Find(model.transform, "SteeringWheel");
             string[] names = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" };
             for (int i = 0; i < names.Length; i++)
             {

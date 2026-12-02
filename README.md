@@ -40,6 +40,8 @@ Driving:
 | Open or shut your door (open only when nearly stopped) | E | RB | CLOSE DOOR |
 | Get out, once nearly stopped (opens the door) | F | A | GET OUT |
 
+The steering wheel turns with the front wheels, up to about 160 degrees at full lock.
+
 The car's doors, hood and trunk swing shut on their own above 12 km/h.
 
 The tank holds 45 L and lasts about 9 km. An empty tank stops the car. Every third building along the road is a gas station:

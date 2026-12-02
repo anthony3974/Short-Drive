@@ -15,6 +15,13 @@ namespace ShortDrive
         public Transform[] wheelMeshes = new Transform[4];
         public DriveInput input;
 
+        [Header("Steering wheel (seen from the driver's seat)")]
+        public Transform steeringWheel;
+        [Tooltip("The column the wheel turns about, in the space of the model the wheel sits in: 22 degrees below forward.")]
+        public Vector3 steeringAxis = new(0f, -0.375f, 0.927f);
+        [Tooltip("Degrees the steering wheel turns for each degree the road wheels turn.")]
+        public float steeringRatio = 5f;
+
         [Header("Power")]
         [Tooltip("Metres per second per second from a standstill. The Real House car had about 8.")]
         public float acceleration = 4f;
@@ -53,6 +60,8 @@ namespace ShortDrive
         float parkedFor;
 
         public Rigidbody Body => body;
+        /// <summary>How far the front wheels are turned now, in degrees, positive to the right.</summary>
+        public float SteerAngle => steerAngle;
         /// <summary>Nobody at the wheel: the handbrake is on and driving input is ignored.</summary>
         public bool Parked { get; private set; }
         /// <summary>
@@ -238,6 +247,7 @@ namespace ShortDrive
 
         void Update()
         {
+            TurnSteeringWheel();
             // Frozen wheels keep their last pose: with no land under them they would drop.
             if (body.isKinematic) return;
             for (int i = 0; i < wheels.Length; i++)
@@ -245,6 +255,22 @@ namespace ShortDrive
                 wheels[i].GetWorldPose(out var position, out var rotation);
                 wheelMeshes[i].SetPositionAndRotation(position, rotation);
             }
+        }
+
+        Quaternion restWheel;
+        bool restKnown;
+
+        /// <summary>Turns the steering wheel with the road wheels, clockwise seen from the driver's seat for a right turn.</summary>
+        void TurnSteeringWheel()
+        {
+            if (steeringWheel == null) return;
+            if (!restKnown)
+            {
+                restWheel = steeringWheel.localRotation;
+                restKnown = true;
+            }
+            // The axis points away from the driver, and a positive Unity turn is anticlockwise from behind.
+            steeringWheel.localRotation = Quaternion.AngleAxis(-steerAngle * steeringRatio, steeringAxis) * restWheel;
         }
     }
 }

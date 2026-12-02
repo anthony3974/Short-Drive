@@ -206,6 +206,38 @@ namespace ShortDrive.Tests
         }
 
         [UnityTest]
+        public IEnumerator SteeringWheelTurnsWithTheRoadWheels()
+        {
+            yield return Load();
+            var wheel = car.steeringWheel;
+            Assert.IsNotNull(wheel, "The car has no steering wheel to turn");
+            var rest = wheel.localRotation;
+            var mf = wheel.GetComponent<MeshFilter>().sharedMesh;
+            // The top of the rim, in the car's space, before and after turning.
+            var top = Vector3.ProjectOnPlane(Vector3.up, car.steeringAxis).normalized;
+            Vector3 Rim() => wheel.localRotation * Quaternion.Inverse(rest) * top;   // both in the model's space
+
+            car.SetDrivingInput(0.4f, 1f, false);
+            for (int i = 0; i < 90; i++) yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.Greater(car.SteerAngle, 3f, "Steering right should turn the road wheels right");
+            Assert.Greater(Rim().x, 0.1f, "A right turn should carry the top of the wheel toward the right (clockwise)");
+            float turned = Quaternion.Angle(rest, wheel.localRotation);
+            Assert.AreEqual(car.SteerAngle * car.steeringRatio, turned, 1.5f, "The wheel follows the road wheels by the ratio");
+
+            car.SetDrivingInput(0.4f, -1f, false);
+            for (int i = 0; i < 200; i++) yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.Less(car.SteerAngle, -3f);
+            Assert.Less(Rim().x, -0.1f, "A left turn should carry the top of the wheel toward the left");
+
+            car.SetDrivingInput(0.4f, 0f, false);
+            for (int i = 0; i < 200; i++) yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.Less(Quaternion.Angle(rest, wheel.localRotation), 2f, "Straight ahead, the wheel is back where it started");
+        }
+
+        [UnityTest]
         public IEnumerator AcceleratesGently()
         {
             yield return Load();

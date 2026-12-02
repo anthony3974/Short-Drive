@@ -20,6 +20,7 @@ Conventions (matches Unity ModelImporter with bakeAxisConversion=true):
     Hood                                     (origin at its back-edge hinge)
     Trunk                                    (origin at its front-edge hinge)
     Interior
+    SteeringWheel                            (origin at the hub; turns about the column, 22 degrees off the car's forward)
   Empties:
     DriverSeat, ExitPoint, CameraInterior
 """
@@ -1339,7 +1340,14 @@ def build_interior():
 
     sw_obj = create_mesh_object("Interior_SteeringWheel", bm, ["CarLeather", "CarTrim", "CarChrome"])
     apply_modifiers_and_transforms(sw_obj, bevel_width=0.003, bevel_segments=1, subsurf_levels=0)
-    parts.append(sw_obj)
+    # Its own object, with the origin at the hub, so the game can turn it about the column.
+    sw_obj.name = "SteeringWheel"
+    sw_obj.data.name = "SteeringWheel"
+    for v in sw_obj.data.vertices:
+        v.co -= sw_center
+    sw_obj.data.update()
+    sw_obj.location = sw_center
+    add_box_uvs(sw_obj)
 
     # ---- 4. Soft Contoured Front Bucket Seats ----
     for sx in (-1.0, 1.0):
@@ -1383,7 +1391,7 @@ def build_interior():
     interior.name = "Interior"
     join_objects(interior, parts[1:])
     add_box_uvs(interior)
-    return interior
+    return interior, sw_obj
 
 
 # ---------------------------------------------------------------- empties
@@ -1537,14 +1545,14 @@ def build_car():
     wheel_rl = build_wheel("Wheel_RL", (-WHEEL_X, REAR_Y,  WHEEL_R), is_left=True)
     wheel_rr = build_wheel("Wheel_RR", (WHEEL_X,  REAR_Y,  WHEEL_R), is_left=False)
 
-    interior = build_interior()
+    interior, steering_wheel = build_interior()
 
     add_empty("DriverSeat", (-0.38, -0.05, 0.43))
     add_empty("ExitPoint", (-1.45, -0.32, 0.05))
     add_empty("CameraInterior", (-0.38, -0.08, 1.12))
 
     bpy.context.view_layer.update()
-    all_meshes = [body, *openings, wheel_fl, wheel_fr, wheel_rl, wheel_rr, interior]
+    all_meshes = [body, *openings, wheel_fl, wheel_fr, wheel_rl, wheel_rr, interior, steering_wheel]
     total_verts = sum(len(o.data.vertices) for o in all_meshes)
     total_polys = sum(len(o.data.polygons) for o in all_meshes)
     xs, ys, zs = [], [], []

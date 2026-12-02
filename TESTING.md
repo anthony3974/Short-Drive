@@ -37,6 +37,7 @@ Everything built since the first playtest that hasn't been tried by hand. Tick w
 - [ ] With the trunk open, **F** puts what you hold in it or takes the last thing out, and **E** shuts it with food inside.
 - [ ] Looking through the windscreen from the driver's seat, the sky is clear, with no grey haze.
 - [ ] Shop and gas station counters have a till: **E** slides the drawer out and in. Every item on a shelf can be taken.
+- [ ] In the driver's view, the steering wheel turns with the front wheels (clockwise for a right turn) and comes back to centre.
 - [ ] Washrooms have no grainy dark haze round the mirror, window or corners.
 - [ ] Mirrors, sinks and the shower door don't shimmer or show stripes as you move.
 - [x] Open parts shut on their own once you drive faster than 12 km/h.
