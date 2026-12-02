@@ -48,7 +48,7 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 13. Branching roads.
 
 ## Multiplayer (Co-op, Same Car)
-Planning only; nothing here is built. Two phones, one car: both players sit in the same real car on a family drive, so they
+Milestones 1 and 2 are built and tested; the rest is planning. Two phones, one car: both players sit in the same real car on a family drive, so they
 share one virtual car in The Short Drive. It stays soothing, with no competing and nothing to lose.
 
 - **Architecture:** host-authoritative. One phone (the host) runs the real vehicle physics, the world and the save. The second
@@ -88,14 +88,27 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   would slide about as it moves. A seated or standing passenger is a position inside the car's frame, and stepping out switches
   back to world positions. Get this right early: it is what separates this from plain on-foot sync.
 - **Milestones:**
-  1. Connect: a Host and Join screen. The host starts a game, the client finds it by discovery or the join code.
-  2. Same world: the seed is sent at join and both phones build the same road and buildings.
+  1. ✅ Connect: a Host and Join screen. The host starts a game, the client finds it by discovery or the join code.
+  2. ✅ Same world: the seed is sent at join and both phones build the same road and buildings.
   3. See each other: both people on foot, in sync.
   4. The car: the client sees the car move smoothly (interpolation tuned until it doesn't jitter at driving speed).
   5. Get in and out: two seats, with positions relative to the car while inside.
   6. Shared interactions: doors, trunk, items and meters, all through the host.
   7. Disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
   8. Test on a real drive, with two phones in a moving car.
+- **Built so far (milestones 1 and 2):**
+  - Mirror v96.11.6 is copied into `Assets/Mirror` without its examples and tests (about 5 MB), with the KCP transport only.
+    It isn't a Unity package, and copying it means nothing is fetched at build time. A host runs Mirror's host mode, so its
+    own phone is also a client, which is how later steps will share objects.
+  - `Scripts/Net/`: `Together` (host, search, join, leave; made when first asked for, kept across scene reloads), the network
+    manager and discovery, join codes, and the screen (`TogetherMenu`, opened by the TOGETHER button at the top left or **T**).
+  - The host sends one message on connect: the version and the world seed. A phone with a different seed reloads the scene with
+    that seed (`Together.PendingSeed`, read by `WorldStreamer.Awake` on a copy of the settings, so the saved seed is kept). Every
+    world is made from the seed alone, which is why two phones build the same land, road and buildings.
+  - One host and one other phone: a third is turned away. A different version is refused, with a message.
+  - Discovery asks on this network's own broadcast address (the all-networks one can go out the mobile data connection on a phone).
+  - Tested by `Tests/TogetherTests.cs` in the editor, and by `Tools/test-together.sh`, which plays two or three copies of a Linux
+    build against each other: world digests match, finding by broadcast, wrong version, full game, either side leaving.
 - **Open questions:**
   - Whether the meters stay one shared set (the current plan) or become one per player.
   - Whether the client may sit in the driver's seat while the host is out (easy to allow; the car only moves when the host drives).
@@ -111,6 +124,9 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   - *Interaction races:* two players act on the same item or door at once. The host settles it, and the loser's request is ignored.
 
 ## To decide
+- Every game uses the seed in `WorldSettings` (1), so two phones already have the same world and a joining phone looks
+  unchanged. A fresh seed for each new game would make worlds differ (and make the join visible). It needs a place to keep
+  the seed between runs, so it waits for a save.
 - How buildings are chosen (step 8). Proposal: each building spot picks a type from the world seed, with weighted
   chances and a guaranteed gas station in every group of a few spots. Driving back then shows the same buildings.
 
@@ -130,6 +146,12 @@ Suggestion: do 1 and 2 together.
 
 ## Hand tests to try
 New checks only; the earlier ones are done and are tracked in the test-list artifact.
+- [ ] Playing together, on two real phones: **TOGETHER > HOST A GAME** on one shows a join code and address, and **JOIN A GAME**
+      on the other lists the game within a few seconds. Tapping it says "Joined the game" and the button reads "TOGETHER 2 PLAYERS".
+- [ ] The same with one phone's hotspot (the other phone on it, and the host being the hotspot phone, then the other way round).
+- [ ] If the list stays empty on some network, typing the host's join code (such as `42`) and pressing JOIN works.
+- [ ] Stopping the game on one phone gives the other "Lost the other phone", and it can carry on alone or join again.
+- [ ] Tapping TOGETHER, walking and the car's touch buttons don't fight: the button works while walking, and nothing moves under the open screen.
 - [ ] With the trunk open, **F** puts what you hold in it or takes the last thing out, and **E** shuts it with food inside.
 - [ ] Looking through the windscreen from the driver's seat, the sky is clear, with no grey haze.
 - [ ] Shop and gas station counters have a till: **E** slides the drawer out and in. Every item on a shelf can be taken.

@@ -16,6 +16,8 @@ namespace ShortDrive
         public DriveCamera view;
         public Walker walker;
         public CarParts parts;
+        /// <summary>The play-together screen: while it's open nothing here reacts, and taps on its button are its own.</summary>
+        public TogetherMenu together;
 
         const float MouseDegrees = 0.1f;            // per pixel of mouse movement
         const float StickDegrees = 140f;            // per second with the right stick pushed fully
@@ -89,9 +91,26 @@ namespace ShortDrive
         void Update()
         {
             Layout();
+            if (together != null && together.Open)
+            {
+                Idle();
+                return;
+            }
             if (Walking) ReadWalking();
             else ReadDriving();
         }
+
+        // Nothing is pressed: the menu has the screen.
+        void Idle()
+        {
+            Throttle = Steer = 0f;
+            Handbrake = Run = false;
+            Move = Look = Vector2.zero;
+            moveTouch = lookTouch = -1;
+            leftHeld = rightHeld = gasHeld = brakeHeld = false;
+        }
+
+        bool OnMenuButton(Vector2 screenAt) => together != null && together.Covers(Flip(screenAt));
 
         void ReadDriving()
         {
@@ -110,6 +129,7 @@ namespace ShortDrive
                     if (!began && !touch.press.isPressed) continue;
                     touchControls = true;
                     var at = touch.position.ReadValue();
+                    if (OnMenuButton(at)) continue;
                     Press(at, began, ref resetPressed, ref viewPressed, ref doorPressed);
                     partPressed |= began && ShutDoorShown && shutDoor.Contains(Flip(at));
                 }
@@ -119,7 +139,7 @@ namespace ShortDrive
             {
                 var at = mouse.position.ReadValue();
                 bool began = mouse.leftButton.wasPressedThisFrame;
-                Press(at, began, ref resetPressed, ref viewPressed, ref doorPressed);
+                if (!OnMenuButton(at)) Press(at, began, ref resetPressed, ref viewPressed, ref doorPressed);
                 partPressed |= began && ShutDoorShown && shutDoor.Contains(Flip(at));
             }
 
@@ -198,6 +218,7 @@ namespace ShortDrive
                     touchControls = touching = true;
                     var position = touch.position.ReadValue();
                     int id = touch.touchId.ReadValue();
+                    if (began && OnMenuButton(position)) continue;
                     if (began)
                     {
                         if (walker.CanGetIn && getIn.Contains(Flip(position)))
@@ -259,7 +280,7 @@ namespace ShortDrive
                 else if (touchControls && clicked && aimed != null && usePart.Contains(Flip(at)))
                     partPressed = true;
                 // A touchscreen also moves the mouse, which mustn't capture it.
-                else if (clicked && !touching && !Application.isMobilePlatform)
+                else if (clicked && !touching && !Application.isMobilePlatform && !OnMenuButton(at))
                     Cursor.lockState = CursorLockMode.Locked;
                 if (Cursor.lockState == CursorLockMode.Locked) look += mouse.delta.ReadValue() * MouseDegrees;
             }
@@ -353,6 +374,8 @@ namespace ShortDrive
         void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
+            // The menu has the whole screen.
+            if (together != null && together.Open) return;
             Layout();
             label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
 

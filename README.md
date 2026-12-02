@@ -58,6 +58,21 @@ To fill up, park within 12 m of a pump, get out, look at it and press the use bu
 The sound is made up in code (`CarSound`), with no sound files: an engine that revs through four gears and stops with an empty
 tank, tyre noise that grows with speed, and a soft wind.
 
+## Play together
+
+Two phones can share one world over the same wifi, or one phone's hotspot. No internet is needed. This is the first part
+of the plan in [PLAN.md](PLAN.md): the phones connect and build the same world. Seeing each other and sharing the car come next.
+
+Press **TOGETHER** at the top left (or **T** on a keyboard).
+
+- **Host a game** on one phone. It shows a join code, such as `42`, and its address.
+- **Join a game** on the other. A game on the same network shows up in a list to tap. If the network won't let the phones
+  find each other, type the host's code (the last number of its address, so `42` means `192.168.1.42` when this phone is on
+  `192.168.1.x`) or a whole address, and press JOIN.
+
+A phone that joins starts again in the host's world, built from the host's seed. One host and one other phone at most.
+If the other phone leaves, or the host stops, the other phone just plays on alone.
+
 ## Build for a phone
 
 With the editor closed:
@@ -126,6 +141,11 @@ scene, so put values you want to keep in `CarController.cs`.
 | `Scripts/World/DesktopLooks.cs` | Shows the PC graphics when playing in the editor |
 | `Scripts/Car/` | Car physics, the parts that open, all controls and the camera |
 | `Scripts/Player/Walker.cs` | Walking, aiming at things that open, and getting in and out |
+| `Scripts/Net/Together.cs` | Playing together: host, search, join, leave. Lives across scene reloads, made when first asked for |
+| `Scripts/Net/TogetherNetwork.cs`, `TogetherDiscovery.cs` | Mirror's network manager and LAN discovery, set up for two phones, and what they say to each other |
+| `Scripts/Net/TogetherMenu.cs`, `Scripts/Ui.cs` | The play-together screen, and the boxes and text it's drawn from |
+| `Scripts/Net/JoinCode.cs`, `WorldDigest.cs` | Join codes and this phone's addresses; a fingerprint of a world, to check two phones built the same one |
+| `Assets/Mirror/` | [Mirror](https://github.com/MirrorNetworking/Mirror) (MIT licence, v96.11.6), copied in without its examples and tests; only the KCP transport is used |
 | `Editor/ProjectSetup.cs` | **Short Drive > Set Up Project**: textures, materials, car, player and scene, all from code |
 | `Assets/Car/Models/build_car.py` | Blender script for the car |
 
@@ -136,7 +156,22 @@ The road always heads toward +Z and has one X for every Z, so it can bend but ne
 Window > General > Test Runner > PlayMode. An autopilot checks acceleration and drives 3 km along the road, and the
 ground is checked never to cover the road. Walking tests cover opening each part, getting in and out, leaving the car far
 behind, and the keyboard and touch controls. House tests cover each door, getting out in the garage, and walking from the
-living room to the car and driving it onto the road. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.
+living room to the car and driving it onto the road. Together tests cover the join codes, the world a joining phone builds,
+and the screen. Set `SHOTS_DIR` and run the tests with graphics to save pictures along the way.
+
+Mirror can only be one host or one client in a program, so two phones talking can't be tested inside the editor. Instead,
+`Tools/test-together.sh` builds a Linux player and runs two or three copies of it against each other on this computer:
+joining, finding by broadcast, joining a different world, a different version, a full game, and either side leaving. With the
+editor closed:
+
+```bash
+Tools/test-together.sh                 # builds Builds/Linux/ShortDrive.x86_64 first
+Tools/test-together.sh --no-build      # reuse the last build
+Tools/test-together.sh --shots DIR     # also takes pictures of the screen, in small windows that open for a few seconds
+```
+
+It needs a display (it uses `:0` if `DISPLAY` is empty), though no window opens without `--shots`. Logs and reports are in
+`Logs/together`. Building it switches the project's build target to Linux, and the next Android build switches it back.
 
 `Tools/run-tests.sh [filter] [--pictures DIR]` runs them in batch mode with the sound routed to nothing, so music and videos
 on your PC keep playing. `RenderChecks` photographs the shops, gas stations, plain buildings and the house, renders each view

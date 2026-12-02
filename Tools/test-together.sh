@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# Plays two (or three) copies of the game against each other on this computer, over the loopback network, to check that
+# hosting, finding, joining and leaving work, and that a joining phone builds the host's world. Builds a Linux player first
+# (Unity must not have the project open), unless told not to.
+# Usage: Tools/test-together.sh [--no-build]
+#        Tools/test-together.sh --shots DIR   also takes pictures of the screen (opens small windows for a few seconds)
+#        Tools/test-together.sh --only-shots DIR   just the pictures
+# Needs a display (it sets DISPLAY=:0 if none is set), but no window opens unless --shots is given.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+BUILD=1
+SHOTS=""
+ONLY_SHOTS=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --no-build) BUILD=0; shift ;;
+        --shots) SHOTS="$(realpath -m "$2")"; shift 2 ;;
+        --only-shots) SHOTS="$(realpath -m "$2")"; ONLY_SHOTS=1; shift 2 ;;
+        *) echo "Unknown argument $1" >&2; exit 2 ;;
+    esac
+done
+
+export DISPLAY="${DISPLAY:-:0}"
+export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+# No sound, as with the other test scripts.
+export ALSA_CONFIG_PATH="$ROOT/Tools/silent-alsa.conf"
+export PULSE_SERVER="unix:/nonexistent/none"
+export PIPEWIRE_REMOTE="/nonexistent/none"
+
+PLAYER="Builds/Linux/ShortDrive.x86_64"
+OUT="Logs/together"
+
+if [[ $BUILD == 1 ]]; then
+    VERSION="$(sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt)"
+    UNITY="${UNITY_EDITOR_DIR:-$HOME/Unity/Hub/Editor/$VERSION/Editor}/Unity"
+    [[ -x "$UNITY" ]] || { echo "Unity $VERSION not found at $UNITY" >&2; exit 2; }
+    mkdir -p Logs
+    # Building for Linux rewrites the render settings; put them back unless there was something of yours in them.
+    git diff --quiet -- Assets/Settings && SETTINGS_CLEAN=1 || SETTINGS_CLEAN=0
+    echo "Building the Linux player (log: Logs/linux-build.log)..."
+    if ! "$UNITY" -batchmode -buildTarget Linux64 -projectPath "$ROOT" \
+            -executeMethod ShortDrive.EditorTools.TestPlayerBuild.CommandLine -logFile Logs/linux-build.log; then
+        grep -E 'error CS|Error|Exception' Logs/linux-build.log | sort -u | head -20 >&2
+        echo "Build failed." >&2
+        exit 1
+    fi
+    [[ "${SETTINGS_CLEAN:-0}" == 1 ]] && git checkout -- Assets/Settings
+fi
+[[ -x "$PLAYER" ]] || { echo "$PLAYER is missing: run without --no-build." >&2; exit 2; }
+
+rm -rf "$OUT"
+mkdir -p "$OUT"
+[[ -n "$SHOTS" ]] && mkdir -p "$SHOTS"
+
+PIDS=()
+# start NAME ARGS...: runs one copy of the game, and notes its report in $OUT/NAME.report
+start() {
+    local name="$1"; shift
+    local window=(-batchmode)
+    [[ -n "$SHOTS" ]] && window=(-screen-width 960 -screen-height 540 -screen-fullscreen 0)
+    "$PLAYER" "${window[@]}" -logFile "$OUT/$name.log" -together-report "$OUT/$name.report" "$@" >/dev/null 2>&1 &
+    PIDS+=($!)
+}
+finish() { wait "${PIDS[@]}" 2>/dev/null; PIDS=(); }
+shot() { [[ -n "$SHOTS" ]] && echo -together-shot "$SHOTS/$1.png"; }
+
+FAILED=0
+field() { sed -n "s/^$2=//p" "$OUT/$1.report" 2>/dev/null | head -1; }
+check() { # check DESCRIPTION ACTUAL EXPECTED
+    if [[ "$2" == "$3" ]]; then echo "  ok    $1"; else echo "  FAIL  $1: expected '$3', got '$2'"; FAILED=1; fi
+}
+contains() { # contains DESCRIPTION TEXT NEEDLE
+    if [[ "$2" == *"$3"* ]]; then echo "  ok    $1"; else echo "  FAIL  $1: '$2' lacks '$3'"; FAILED=1; fi
+}
+nonempty() {
+    if [[ -n "$2" ]]; then echo "  ok    $1"; else echo "  FAIL  $1: nothing there"; FAILED=1; fi
+}
+
+if [[ $ONLY_SHOTS == 1 ]]; then
+    start host -together-host -together-seed 777 -together-seconds 20 -together-menu $(shot host-hosting)
+    sleep 7
+    start client -together-join 127.0.0.1 -together-seconds 11 $(shot client-joined)
+    finish
+    start search -together-search -together-seconds 8 -together-menu $(shot client-searching)
+    finish
+    start idle -together-idle -together-seconds 8 -together-menu $(shot start-screen)
+    finish
+    ls "$SHOTS"
+    exit 0
+fi
+
+echo "A phone joins a game in another world: it builds the host's world"
+start host -together-host -together-seed 777 -together-seconds 24 -together-menu $(shot host-hosting)
+sleep 7
+start client -together-join 127.0.0.1 -together-seconds 12 $(shot client-joined)
+finish
+check "host is hosting" "$(field host state)" Hosting
+check "the other phone was counted" "$(field host peakPlayers)" 1
+check "client is in the game" "$(field client state)" Joined
+check "client built the host's seed" "$(field client seed)" 777
+nonempty "client has a world" "$(field client world)"
+check "same road, land and buildings" "$(field client world)" "$(field host world)"
+check "same number of meshes built" "$(field client built)" "$(field host built)"
+
+echo "A phone finds the game by itself"
+start host -together-host -together-seed 31 -together-seconds 24
+sleep 7
+start client -together-join find -together-seconds 14
+finish
+check "client found it and joined" "$(field client state)" Joined
+check "client built the host's seed" "$(field client seed)" 31
+check "same world" "$(field client world)" "$(field host world)"
+
+echo "Two phones with the same world need no restart"
+start host -together-host -together-seconds 22
+sleep 7
+start client -together-join 127.0.0.1 -together-seconds 10
+finish
+check "client joined" "$(field client state)" Joined
+check "same seed" "$(field client seed)" "$(field host seed)"
+check "same world" "$(field client world)" "$(field host world)"
+
+echo "A different version of the game is turned away"
+start host -together-host -together-seconds 20
+sleep 7
+start client -together-join 127.0.0.1 -together-protocol 99 -together-seconds 9
+finish
+check "client failed" "$(field client state)" Failed
+contains "and says why" "$(field client message)" "different version"
+
+echo "A third phone can't join a full game"
+start host -together-host -together-seconds 30
+sleep 7
+start first -together-join 127.0.0.1 -together-seconds 20
+sleep 7
+start second -together-join 127.0.0.1 -together-seconds 10
+finish
+check "first is in" "$(field first state)" Joined
+check "second is out" "$(field second state)" Failed
+check "host counts one" "$(field host peakPlayers)" 1
+
+echo "The host leaves"
+start host -together-host -together-seconds 14
+sleep 7
+start client -together-join 127.0.0.1 -together-seconds 24
+finish
+check "client sees it is on its own" "$(field client state)" Failed
+contains "and says so" "$(field client message)" "Lost"
+
+echo "The other phone leaves"
+start host -together-host -together-seconds 26
+sleep 7
+start client -together-join 127.0.0.1 -together-seconds 8
+finish
+check "host is still hosting" "$(field host state)" Hosting
+check "nobody is left with it" "$(field host players)" 0
+check "but someone was" "$(field host peakPlayers)" 1
+
+echo "Nobody is hosting"
+start client -together-join 127.0.0.1 -together-seconds 16
+finish
+check "joining gives up" "$(field client state)" Failed
+contains "and says where" "$(field client message)" "127.0.0.1"
+
+echo "Looking for games finds none"
+start client -together-search -together-seconds 8 -together-menu $(shot client-searching)
+finish
+check "still looking" "$(field client state)" Searching
+check "found none" "$(field client games)" 0
+
+if [[ -n "$SHOTS" ]]; then
+    start idle -together-idle -together-seconds 8 -together-menu $(shot start-screen)
+    finish
+fi
+
+if [[ $FAILED == 0 ]]; then echo "All together checks passed."; else echo "Some together checks failed (logs in $OUT)."; fi
+exit $FAILED

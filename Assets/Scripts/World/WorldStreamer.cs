@@ -49,6 +49,16 @@ namespace ShortDrive
         public bool HasLand(double x, double z) => land.ContainsKey(new Vector2Int(
             (int)Math.Floor(x / TileBuilder.Size), (int)Math.Floor(z / TileBuilder.Size)));
 
+        void Awake()
+        {
+            // In someone else's game the world comes from their seed. This works on a copy, so the asset keeps its own seed.
+            if (Together.PendingSeed is int seed && seed != settings.seed)
+            {
+                settings = Instantiate(settings);
+                settings.seed = seed;
+            }
+        }
+
         void Start()
         {
             Generate();

@@ -1,6 +1,6 @@
 {
     "name": "ShortDrive",
     "rootNamespace": "ShortDrive",
-    "references": ["Unity.InputSystem"],
+    "references": ["Unity.InputSystem", "Mirror", "Mirror.Components", "Mirror.Transports", "kcp2k"],
     "autoReferenced": true
 }

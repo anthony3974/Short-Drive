@@ -405,6 +405,7 @@ namespace ShortDrive.EditorTools
             input.walker = walker;
             input.parts = car.GetComponent<CarParts>();
             walker.input = input;
+            input.together = new GameObject("Together Menu").AddComponent<TogetherMenu>();
 
             var sky = AssetDatabase.LoadAssetAtPath<Material>($"{WorldMaterialFolder}/Sky.mat");
             if (sky == null)
