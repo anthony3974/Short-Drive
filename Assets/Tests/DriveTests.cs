@@ -156,10 +156,10 @@ namespace ShortDrive.Tests
             var needs = new Needs();
             Assert.That(needs.Food, Is.EqualTo(1f));
             Assert.That(needs.Consume(ItemKind.Food), Is.False, "Not hungry yet.");
-            needs.Drive(15000f);
+            needs.Drive(7500f);
             Assert.That(needs.Food, Is.EqualTo(0.5f).Within(0.01f));
             Assert.That(needs.Water, Is.EqualTo(0.25f).Within(0.01f));
-            Assert.That(needs.Toilet, Is.EqualTo(0.6f).Within(0.01f));
+            Assert.That(needs.Toilet, Is.EqualTo(0.3f).Within(0.01f));
             Assert.That(needs.Consume(ItemKind.Water));
             Assert.That(needs.Water, Is.EqualTo(0.65f).Within(0.01f));
             needs.Drive(1000000f);

@@ -190,8 +190,8 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   chances and a guaranteed gas station in every group of a few spots. Driving back then shows the same buildings.
 
 ## AI notes
-Ideas for giving a drive more reasons to stop (2 Dec 2026). Today the only reason is food, water or fuel: the meters take 30 km
-and 20 km to run low, and most buildings hold nothing worth the stop. Not decided or built; strongest first.
+Ideas for giving a drive more reasons to stop (2 Dec 2026). Today the only reason is food, water or fuel: the meters take 15 km
+and 10 km to run low (made twice as fast on 2 Dec, from 30 and 20; the toilet is still 25), and most buildings hold nothing worth the stop. Not decided or built; strongest first.
 1. **Make stopping worth it.** A building could hold something you only get by going in: a note, a photo, a keepsake, or a
    radio that plays something. It fits a relaxing game and needs no new systems.
 2. **Make buildings differ.** A general store, a diner or motel, a garage, and a lone house with a garden would each hold

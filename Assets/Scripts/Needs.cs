@@ -9,7 +9,7 @@ namespace ShortDrive
     public class Needs
     {
         /// <summary>Kilometres of driving that take a meter from one end to the other.</summary>
-        public const float FoodKm = 30f, WaterKm = 20f, ToiletKm = 25f;
+        public const float FoodKm = 15f, WaterKm = 10f, ToiletKm = 25f;
         public const float Low = 0.2f;
         // A meal fills this much of the food meter, a drink this much of the water meter.
         public const float Meal = 0.35f, Drink = 0.4f;
