@@ -1,4 +1,4 @@
-"""Builds Short Drive's stick figure in Blender and exports Assets/Player/Models/StickFigure.fbx.
+"""Builds Short Drive's stick figure in Blender and exports Assets/Player/Resources/StickFigure.fbx.
 
 A short, round cartoon person made of capsules and balls: a fat bean of a body, a big head with two eyes, thick stubby
 legs, a short neck, and arms that hang from the sides of the body (no shoulders). One skinned mesh with two materials (the dark
@@ -36,7 +36,8 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_FBX = os.path.join(SCRIPT_DIR, "StickFigure.fbx")
+# In a Resources folder, so the game can load it by name at run time (PersonBody does).
+DEFAULT_FBX = os.path.join(SCRIPT_DIR, "..", "Resources", "StickFigure.fbx")
 
 FPS = 24
 
