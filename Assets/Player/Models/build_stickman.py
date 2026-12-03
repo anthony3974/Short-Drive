@@ -320,15 +320,15 @@ def animate(rig):
         poser.rot("Head", x=-1.0 * breath, z=-2.0 * math.sin(ph), y=1.0 * math.sin(ph))
         leg(poser, "L", 0, 1.0)
         leg(poser, "R", 0, 1.0)
-        arm(poser, "L", 2.0 * math.sin(ph + 0.6), 6 + 2 * breath, out=5.0)
-        arm(poser, "R", -2.0 * math.sin(ph + 0.6), 6 + 2 * breath, out=5.0)
+        arm(poser, "L", 2.0 * math.sin(ph + 0.6), 6 + 2 * breath, out=8.0)
+        arm(poser, "R", -2.0 * math.sin(ph + 0.6), 6 + 2 * breath, out=8.0)
         poser.key(1 + f)
 
-    make_action(rig, "Walk", 24)
-    gait(poser, 24, thigh_amp=27, knee_amp=38, arm_amp=24, elbow=14, lean=3, bob=0.012, twist=4)
+    make_action(rig, "Walk", 20)
+    gait(poser, 20, thigh_amp=36, knee_amp=40, arm_amp=32, elbow=12, lean=3, bob=0.018, twist=6)
 
-    make_action(rig, "Run", 16)
-    gait(poser, 16, thigh_amp=48, knee_amp=95, arm_amp=45, elbow=85, lean=12, bob=0.0, twist=7, lift_amp=0.07,
+    make_action(rig, "Run", 14)
+    gait(poser, 14, thigh_amp=58, knee_amp=100, arm_amp=55, elbow=80, lean=14, bob=0.0, twist=9, lift_amp=0.09,
          stance_knee=14)
 
     # Wave: the right arm up, the forearm waving, the other arm at the side.
@@ -342,7 +342,7 @@ def animate(rig):
         poser.move("Hips", z=0.003 * math.sin(ph * 2))
         poser.rot("Spine", z=-4, x=1)
         poser.rot("Head", z=6.0 * math.sin(ph) + 6, x=-2)
-        arm(poser, "L", 2.0 * math.sin(ph + 0.6), 6, out=5.0)
+        arm(poser, "L", 2.0 * math.sin(ph + 0.6), 6, out=8.0)
         poser.rot("UpperArm.R", y=-150, x=0)
         poser.rot("LowerArm.R", y=-12 + 32 * math.sin(ph * 4) * -1, x=0)
         poser.key(1 + f)
@@ -362,10 +362,10 @@ def animate(rig):
     sit_legs(poser)
     poser.rot("Spine", x=-4)
     poser.rot("Head", x=4)
-    arm(poser, "L", 48, 46, out=4.0)
-    arm(poser, "R", 48, 46, out=4.0)
-    poser.rot("LowerArm.L", x=46, y=6)
-    poser.rot("LowerArm.R", x=46, y=-6)
+    arm(poser, "L", 62, 30, out=4.0)
+    arm(poser, "R", 62, 30, out=4.0)
+    poser.rot("LowerArm.L", x=30, y=6)
+    poser.rot("LowerArm.R", x=30, y=-6)
     poser.key(1)
     poser.key(2)
 
@@ -421,11 +421,7 @@ def render_previews(out_dir, rig):
     """One picture: the standing figure from the front and side, then a strip of walk, run, wave, sit and drive."""
     os.makedirs(out_dir, exist_ok=True)
     scene = bpy.context.scene
-    bpy.ops.preferences.addon_enable(module='cycles')
-    scene.render.engine = 'CYCLES'
-    scene.cycles.device = 'CPU'
-    scene.cycles.samples = 24
-    scene.cycles.use_denoising = False
+    scene.render.engine = 'BLENDER_EEVEE'
     scene.render.resolution_x = 520
     scene.render.resolution_y = 640
     world = bpy.data.worlds.new("PreviewWorld")
@@ -464,18 +460,18 @@ def render_previews(out_dir, rig):
         print("Rendered", name)
 
     # A row of figures is not possible with one armature, so render the poses one at a time, side-on.
-    poses = [("Idle", 1), ("Walk", 1), ("Walk", 7), ("Walk", 13), ("Run", 1), ("Run", 5), ("Run", 9),
+    poses = [("Idle", 1), ("Walk", 1), ("Walk", 6), ("Walk", 11), ("Run", 1), ("Run", 4), ("Run", 8),
              ("Wave", 9), ("Sit", 1), ("SitDrive", 1)]
     for action, frame in poses:
         rig.animation_data.action = bpy.data.actions[action]
         scene.frame_set(frame)
         bpy.context.view_layer.update()
-        shot(f"pose_{action}_{frame:02d}_side.png", 0, 90, ortho=1.9, z=0.85)
-    for action, frame in (("Idle", 1), ("Wave", 9), ("Walk", 7)):
+        shot(f"pose_{action}_{frame:02d}_side.png", 0, 90, ortho=1.6, z=0.6)
+    for action, frame in (("Idle", 1), ("Wave", 9), ("Walk", 6)):
         rig.animation_data.action = bpy.data.actions[action]
         scene.frame_set(frame)
         bpy.context.view_layer.update()
-        shot(f"pose_{action}_{frame:02d}_front.png", 0, 180, ortho=1.9, z=0.85)
+        shot(f"pose_{action}_{frame:02d}_front.png", 0, 0, ortho=1.6, z=0.6)
 
 
 # ---------------------------------------------------------------- main

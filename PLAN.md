@@ -11,8 +11,9 @@ The loop: start at home, get in the car, drive, run low on fuel, stop at a build
 - The car, with keyboard, gamepad and touch controls, and chase and driver's views.
 - Walking in first person from home, and getting in and out of the car (step 5).
 - A four-door car with a hood and trunk that open, and rounded mirrors (step 6).
-- A rigged stick figure (`Assets/Player/Models/StickFigure.fbx`, made by `build_stickman.py`) with Idle, Walk, Run, Wave, Sit and
-  SitDrive clips, ready to replace the capsule body (`PersonBody`) of the other player. It isn't wired in yet.
+- A rigged cartoon figure (`Assets/Player/Models/StickFigure.fbx`, made by `build_stickman.py`): short, round and fat, with a
+  big head and two eyes, and Idle, Walk, Run, Wave, Sit and SitDrive clips. It is 1.2 m tall, so scale it up about 1.6 to put
+  its head at `PersonBody`'s eye height. It is ready to replace the other player's capsule body but isn't wired in yet.
 
 ## Steps, in order
 1. ✅ **Set up the Unity project.** The project, scene, tests and Android build exist, and it is open from Unity Hub.
