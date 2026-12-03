@@ -1,16 +1,18 @@
 """Builds Short Drive's stick figure in Blender and exports Assets/Player/Models/StickFigure.fbx.
 
-A skinned, rigged person made of capsules and spheres (one mesh, one material, about 2,200 triangles), with these
-animation clips baked into the FBX: Idle, Walk, Run, Wave, Sit, SitDrive.
+A short, round cartoon person made of capsules and balls: a fat bean of a body, a big head with two eyes, thick stubby
+legs, and arms that hang from the sides of the body (no shoulders). One skinned mesh with two materials (the dark
+StickFigure and the white StickEyes), about 4,000 triangles, with these animation clips baked into the FBX:
+Idle, Walk, Run, Wave, Sit, SitDrive.
 
-Run headless:
-    blender -b --factory-startup -P Assets/Player/Models/build_stickman.py
+Run headless (OpenGL, because Blender's Vulkan backend crashes when EEVEE compiles shaders on this machine):
+    blender -b --factory-startup --gpu-backend opengl -P Assets/Player/Models/build_stickman.py
 Optional preview renders (a contact sheet of poses):
-    blender -b --factory-startup -P Assets/Player/Models/build_stickman.py -- --render /path/to/preview_dir
+    blender -b --factory-startup --gpu-backend opengl -P Assets/Player/Models/build_stickman.py -- --render /path/to/dir
 
 Conventions (the same as the car's):
-- 1 unit = 1 metre. The feet stand on Z = 0 and the head's centre is 1.63 m up, level with the first-person eye
-  (PersonBody.HeadHeight is 1.62).
+- 1 unit = 1 metre. The feet stand on Z = 0 and the figure is 1.2 m tall, a cartoon child's size. To stand it at the
+  first-person eye height (PersonBody.HeadHeight is 1.62 m for the head's centre), scale the object up by about 1.6.
 - Blender -Y = the way the figure faces (Blender's own "front") -> Unity +Z. The FBX export's axis options don't change
   how Unity reads it, so the figure is simply built facing -Y.
 - Blender -X = the figure's right      -> Unity +X.
@@ -19,7 +21,9 @@ point and pose half a turn about the vertical axis on its way into Blender.)
 - Walk and Run are in place (no root motion): move the object, and play the clip by speed.
 - Bones: Root > Hips > (Spine > (Head, UpperArm.L > LowerArm.L, UpperArm.R > LowerArm.R), Thigh.L > Shin.L > Foot.L,
   Thigh.R > Shin.R > Foot.R). Hips carries the up-and-down bob. Sit and SitDrive lower the Hips to seat height
-  (0.50 m), so put the object where the seat's surface is and the figure rests on it.
+  (0.22 m), so put the object where the seat's surface is and the figure rests on it.
+- Walk and Run are quick short strides (0.83 s and 0.58 s a cycle) because the legs are short. Set the Animator's
+  speed to match how fast the figure moves, so the feet don't slide.
 - Every clip loops cleanly (the last frame is the first). Sit and SitDrive are the same pose on both of their frames.
 """
 import argparse
@@ -37,31 +41,39 @@ DEFAULT_FBX = os.path.join(SCRIPT_DIR, "StickFigure.fbx")
 FPS = 24
 
 # ---------------------------------------------------------------- dimensions (metres)
-LIMB_R = 0.034          # arms and legs
-TORSO_R = 0.042
-HEAD_R = 0.12
+LEG_R = 0.07            # thick, stubby legs
+ARM_R = 0.055
+TORSO_R = 0.18          # a fat bean of a body
+HEAD_R = 0.20           # a big head
 
-HIP_Z = 0.95            # standing
-SHOULDER_Z = 1.43
-SHOULDER_X = 0.20
-NECK_Z = 1.45
-HEAD_Z = 1.63
-LEG_X = 0.10
-KNEE_Z = 0.50
-ANKLE_Z = LIMB_R        # so the sole just touches the ground
-TOE_Y = 0.15
-ELBOW_Z = 1.13
-HAND_Z = 0.85
+HIP_Z = 0.40            # standing; the body hangs over the hips, down to 0.34
+LEG_X = 0.095
+KNEE_Z = 0.22
+ANKLE_Z = LEG_R         # so the sole just touches the ground
+TOE_Y = 0.13
+TORSO_BOTTOM_Z = 0.52   # the bean's two ball centres, so it spans 0.34 to 0.88
+TORSO_TOP_Z = 0.70
+SHOULDER_Z = 0.80
+SHOULDER_X = 0.215      # at the side of the body, not out past it
+ELBOW_Z = 0.64
+HAND_Z = 0.48
+NECK_Z = 0.90
+HEAD_Z = 1.00
+LIMB_R = LEG_R          # kept for the pose helpers below
 
 THIGH_LEN = HIP_Z - KNEE_Z
 SHIN_LEN = KNEE_Z - ANKLE_Z
 
+MATERIALS = {
+    # name: (base colour, roughness)
+    "StickFigure": ((0.035, 0.035, 0.04, 1.0), 0.75),
+    "StickEyes": ((0.95, 0.95, 0.93, 1.0), 0.45),
+}
+
+
 def flip(v):
     """A point or direction in the readable frame (facing +Y) as Blender stores it (facing -Y)."""
     return Vector((-v[0], -v[1], v[2]))
-
-
-MATERIAL = ("StickFigure", (0.035, 0.035, 0.04, 1.0), 0.0, 0.75)
 
 
 # ---------------------------------------------------------------- mesh
@@ -79,8 +91,9 @@ class Parts:
 
     def __init__(self):
         self.bm = bmesh.new()
-        self.weights = {}                   # bone name -> [vertex index]
+        self.weights = {}                   # bone name -> vertex group index
         self.deform = self.bm.verts.layers.deform.verify()
+        self.eye_verts = set()
 
     def _tag(self, bone, verts):
         for v in verts:
@@ -89,12 +102,14 @@ class Parts:
     def group(self, bone):
         return self.weights.setdefault(bone, len(self.weights))
 
-    def sphere(self, bone, centre, radius, segments=10, rings=7, scale=(1, 1, 1)):
+    def sphere(self, bone, centre, radius, segments=10, rings=7, scale=(1, 1, 1), eye=False):
         m = Matrix.Translation(flip(centre)) @ Matrix.Diagonal((*scale, 1.0))
         ret = bmesh.ops.create_uvsphere(self.bm, u_segments=segments, v_segments=rings, radius=radius, matrix=m)
         self._tag(bone, ret["verts"])
+        if eye:
+            self.eye_verts.update(ret["verts"])
 
-    def capsule(self, bone, a, b, radius, sides=8):
+    def capsule(self, bone, a, b, radius, sides=12, rings=6):
         """A tube from a to b with a ball at each end, so a bent joint stays round."""
         a, b = flip(a), flip(b)
         axis = b - a
@@ -102,10 +117,13 @@ class Parts:
         ret = bmesh.ops.create_cone(self.bm, cap_ends=False, segments=sides, radius1=radius, radius2=radius,
                                     depth=axis.length, matrix=m)
         self._tag(bone, ret["verts"])
-        self.sphere(bone, a, radius, sides, 5)
-        self.sphere(bone, b, radius, sides, 5)
+        self.sphere(bone, flip(a), radius, sides, rings)
+        self.sphere(bone, flip(b), radius, sides, rings)
 
     def finish(self, name):
+        for face in self.bm.faces:
+            if all(v in self.eye_verts for v in face.verts):
+                face.material_index = 1
         mesh = bpy.data.meshes.new(name)
         self.bm.normal_update()
         self.bm.to_mesh(mesh)
@@ -119,13 +137,13 @@ class Parts:
         return obj
 
 
-def make_material():
-    name, colour, metallic, roughness = MATERIAL
+def make_material(name):
+    colour, roughness = MATERIALS[name]
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = colour
-    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Metallic"].default_value = 0.0
     bsdf.inputs["Roughness"].default_value = roughness
     mat.diffuse_color = colour
     return mat
@@ -133,24 +151,27 @@ def make_material():
 
 def build_mesh():
     p = Parts()
-    # Torso, with a short neck and a bar across the shoulders.
-    p.capsule("Spine", (0, 0, HIP_Z), (0, 0, NECK_Z + 0.04), TORSO_R)
-    p.capsule("Spine", (-SHOULDER_X, 0, SHOULDER_Z), (SHOULDER_X, 0, SHOULDER_Z), LIMB_R)
-    # The head: a ball with a small nose so you can see which way it looks.
-    p.sphere("Head", (0, 0, HEAD_Z), HEAD_R, segments=16, rings=10)
-    p.sphere("Head", (0, HEAD_R + 0.01, HEAD_Z - 0.01), 0.026, segments=8, rings=5, scale=(1.0, 1.4, 1.0))
+    # The body: one fat bean, from just under the hips to up behind the head.
+    p.capsule("Spine", (0, 0, TORSO_BOTTOM_Z), (0, 0, TORSO_TOP_Z), TORSO_R, sides=16, rings=8)
+    # The head: a big ball, with a small nose so you can see which way it looks, and two white eyes.
+    p.sphere("Head", (0, 0, HEAD_Z), HEAD_R, segments=20, rings=12)
+    p.sphere("Head", (0, HEAD_R + 0.005, HEAD_Z - 0.03), 0.032, segments=10, rings=6, scale=(1.0, 1.1, 1.0))
+    for sign in (-1, 1):
+        # On the face: y is where the ball's surface is at that sideways and upward offset.
+        x, z = sign * 0.075, 0.035
+        y = math.sqrt(HEAD_R ** 2 - x ** 2 - z ** 2) - 0.012
+        p.sphere("Head", (x, y, HEAD_Z + z), 0.04, segments=12, rings=8, scale=(0.8, 0.5, 1.2), eye=True)
     for side, sign in (("L", -1), ("R", 1)):
         x = sign * SHOULDER_X
-        p.capsule(f"UpperArm.{side}", (x, 0, SHOULDER_Z), (x, 0, ELBOW_Z), LIMB_R)
-        p.capsule(f"LowerArm.{side}", (x, 0, ELBOW_Z), (x, 0, HAND_Z), LIMB_R)
+        p.capsule(f"UpperArm.{side}", (x, 0, SHOULDER_Z), (x, 0, ELBOW_Z), ARM_R, sides=10)
+        p.capsule(f"LowerArm.{side}", (x, 0, ELBOW_Z), (x, 0, HAND_Z), ARM_R, sides=10)
         x = sign * LEG_X
-        p.capsule(f"Thigh.{side}", (x, 0, HIP_Z), (x, 0, KNEE_Z), LIMB_R)
-        p.capsule(f"Shin.{side}", (x, 0, KNEE_Z), (x, 0, ANKLE_Z), LIMB_R)
-        p.capsule(f"Foot.{side}", (x, 0, ANKLE_Z), (x, TOE_Y, ANKLE_Z), LIMB_R)
-    # A hip bar joins the two legs.
-    p.capsule("Hips", (-LEG_X, 0, HIP_Z), (LEG_X, 0, HIP_Z), LIMB_R)
+        p.capsule(f"Thigh.{side}", (x, 0, HIP_Z), (x, 0, KNEE_Z), LEG_R, sides=12)
+        p.capsule(f"Shin.{side}", (x, 0, KNEE_Z), (x, 0, ANKLE_Z), LEG_R, sides=12)
+        p.capsule(f"Foot.{side}", (x, 0, ANKLE_Z), (x, TOE_Y, ANKLE_Z), LEG_R, sides=12)
     obj = p.finish("StickFigure")
-    obj.data.materials.append(make_material())
+    obj.data.materials.append(make_material("StickFigure"))
+    obj.data.materials.append(make_material("StickEyes"))
     return obj
 
 
