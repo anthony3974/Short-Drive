@@ -100,7 +100,7 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   5. ✅ Get in and out: two seats, with positions relative to the car while inside.
   6. ✅ Shared interactions: doors, trunk, items and meters, all through the host.
   7. ✅ Disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
-  8. 🟡 Test on a real drive, with two phones in a moving car. The game is ready for it; the drive itself is still to do (see the hand tests).
+  8. ✅ Test on a real drive, with two phones in a moving car. Tried on two real phones in a car: it went well (no figures were written down).
 - **Built so far (milestone 8):**
   - `LinkStats` measures how the other phone's reports arrive: how many a second, the longest gap and how many come late over the
     last five seconds, and for the whole session the total, the late ones, the longest gap, losses and the battery.
@@ -114,7 +114,7 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   - Tests: `Tests/LinkTests.cs` (the figures, the delay rising and falling, a 30-second bad connection drawn steadily) and a
     script run of the drive with 15% lost and 40 to 120 ms late on both copies: the car was shown at the right speed to within 2%,
     never off by more than 7%, and the delay rose to 0.27 s.
-  - Not known until a real drive: how a hotspot in a moving car compares with this, and the battery and heat of two phones running.
+  - The real drive was tried afterwards and went well. The CONNECTION figures from it weren't recorded.
 - **Built so far (milestones 1 and 2):**
   - Mirror v96.11.6 is copied into `Assets/Mirror` without its examples and tests (about 5 MB), with the KCP transport only.
     It isn't a Unity package, and copying it means nothing is fetched at build time. A host runs Mirror's host mode, so its
@@ -205,7 +205,7 @@ Suggestion: do 1 and 2 together.
 
 ## Hand tests to try
 New checks only; the earlier ones are done and are tracked in the test-list artifact.
-- [ ] **The real drive** (milestone 8). Two phones in one car, one the host on the other's hotspot (and then the other way round, or
+- [x] **The real drive** (milestone 8, done: "test is good"). Two phones in one car, one the host on the other's hotspot (and then the other way round, or
       a third phone's hotspot). Drive for 20 minutes or more over mixed roads, with the passenger phone on foot and in the seat, and
       in and out of mobile signal if you can. Then on both phones open **TOGETHER > CONNECTION** (it is on the first screen after
       a game too) and write down: updates a second (about 20 is right), the longest gap, the late share, the delay it ended on,
