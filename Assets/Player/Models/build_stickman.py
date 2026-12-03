@@ -1,7 +1,7 @@
 """Builds Short Drive's stick figure in Blender and exports Assets/Player/Models/StickFigure.fbx.
 
 A short, round cartoon person made of capsules and balls: a fat bean of a body, a big head with two eyes, thick stubby
-legs, and arms that hang from the sides of the body (no shoulders). One skinned mesh with two materials (the dark
+legs, a short neck, and arms that hang from the sides of the body (no shoulders). One skinned mesh with two materials (the dark
 StickFigure and the white StickEyes), about 4,000 triangles, with these animation clips baked into the FBX:
 Idle, Walk, Run, Wave, Sit, SitDrive.
 
@@ -11,8 +11,8 @@ Optional preview renders (a contact sheet of poses):
     blender -b --factory-startup --gpu-backend opengl -P Assets/Player/Models/build_stickman.py -- --render /path/to/dir
 
 Conventions (the same as the car's):
-- 1 unit = 1 metre. The feet stand on Z = 0 and the figure is 1.2 m tall, a cartoon child's size. To stand it at the
-  first-person eye height (PersonBody.HeadHeight is 1.62 m for the head's centre), scale the object up by about 1.6.
+- 1 unit = 1 metre. The feet stand on Z = 0 and the figure is 1.3 m tall, a cartoon child's size. To stand it at the
+  first-person eye height (PersonBody.HeadHeight is 1.62 m for the head's centre), scale the object up by about 1.5.
 - Blender -Y = the way the figure faces (Blender's own "front") -> Unity +Z. The FBX export's axis options don't change
   how Unity reads it, so the figure is simply built facing -Y.
 - Blender -X = the figure's right      -> Unity +X.
@@ -57,8 +57,9 @@ SHOULDER_Z = 0.80
 SHOULDER_X = 0.215      # at the side of the body, not out past it
 ELBOW_Z = 0.64
 HAND_Z = 0.48
-NECK_Z = 0.90
-HEAD_Z = 1.00
+NECK_Z = 0.86           # where the neck leaves the body, and the head bone turns
+NECK_R = 0.07
+HEAD_Z = 1.10           # the head sits on a short neck, its bottom at 0.90
 LIMB_R = LEG_R          # kept for the pose helpers below
 
 THIGH_LEN = HIP_Z - KNEE_Z
@@ -153,6 +154,8 @@ def build_mesh():
     p = Parts()
     # The body: one fat bean, from just under the hips to up behind the head.
     p.capsule("Spine", (0, 0, TORSO_BOTTOM_Z), (0, 0, TORSO_TOP_Z), TORSO_R, sides=16, rings=8)
+    # A short neck, so the head sits clear of the body. It turns with the head.
+    p.capsule("Head", (0, 0, NECK_Z), (0, 0, HEAD_Z - HEAD_R + 0.03), NECK_R, sides=12, rings=6)
     # The head: a big ball, with a small nose so you can see which way it looks, and two white eyes.
     p.sphere("Head", (0, 0, HEAD_Z), HEAD_R, segments=20, rings=12)
     p.sphere("Head", (0, HEAD_R + 0.005, HEAD_Z - 0.03), 0.032, segments=10, rings=6, scale=(1.0, 1.1, 1.0))
