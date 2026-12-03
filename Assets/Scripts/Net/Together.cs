@@ -126,6 +126,10 @@ namespace ShortDrive
         float reconnectUntil, nextTry;
         /// <summary>The most other phones connected at once while hosting.</summary>
         public int PeakPlayers { get; private set; }
+        /// <summary>How the reports are getting through, and a summary of the session.</summary>
+        public LinkStats Link { get; } = new();
+        /// <summary>Only a test sets this: make the connection bad on purpose.</summary>
+        public Fault Bad;
         /// <summary>Things a scripted run wants to put in its report.</summary>
         public Dictionary<string, string> Notes { get; } = new();
 
@@ -182,6 +186,7 @@ namespace ShortDrive
         {
             Leave();
             LastHost = null;
+            Link.Reset();
             try
             {
                 net.StartHost();
@@ -226,6 +231,7 @@ namespace ShortDrive
             Leave();
             LastHost = address;
             lastPort = port;
+            Link.Reset();
             HostAddress = address.ToString();
             ((KcpTransport)net.transport).Port = port;
             net.networkAddress = HostAddress;
@@ -317,6 +323,7 @@ namespace ShortDrive
         // The game has gone, or the connection has. Stay where we were, and try to get back.
         void LoseGame()
         {
+            Link.Lost();
             if (LastHost == null)
             {
                 Fail("Lost the other phone.");
@@ -391,7 +398,8 @@ namespace ShortDrive
         // ------------------------------------------------------------------ runs from a shell, for Tools/test-together.sh
 
         // Command line:  -together-host | -together-search | -together-join <address, or "find"> | -together-idle
-        //                -together-seed <n>  -together-protocol <n>  -together-reconnect <seconds to keep trying>  -together-menu  -together-seconds <n>
+        //                -together-seed <n>  -together-protocol <n>  -together-reconnect <seconds to keep trying>
+        //                -together-bad <drop 0 to 1>,<lag ms>,<jitter ms>   (lose and delay what this phone sends)  -together-menu  -together-seconds <n>
         //                -together-report <file>  -together-shot <file.png>
         // The phone does its part, writes down what it sees (and takes a picture) when the time is up, and quits.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -414,6 +422,7 @@ namespace ShortDrive
             var together = Instance;
             if (int.TryParse(Value("-together-protocol"), out int version)) together.protocol = version;
             if (float.TryParse(Value("-together-reconnect"), out float reconnect)) together.reconnectFor = reconnect;
+            if (Value("-together-bad") is string bad) together.Bad = Fault.Parse(bad);
             if (script != null) together.StartCoroutine(TogetherScript.Run(together, script, host));
             together.StartCoroutine(together.Scripted(host, search, join, Flag("-together-menu"), Value("-together-report"),
                 Value("-together-shot"), float.TryParse(Value("-together-seconds"), out float seconds) ? seconds : 15f));
@@ -495,6 +504,7 @@ namespace ShortDrive
                 text.AppendLine($"sent={companion.Sent} heardPlayers={companion.HeardPlayers} heardCars={companion.HeardCars}");
                 text.AppendLine("arrivals=" + companion.Arrivals);
             }
+            text.AppendLine($"link={Link.PerSecond:0.0}/s worstGap={Link.WorstEver:0.00} late={Link.Late} of {Link.Reports} delay={Link.Delay:0.00} peakDelay={Link.PeakDelay:0.00}");
             foreach (var note in Notes) text.AppendLine(note.Key + "=" + note.Value);
             return text.ToString();
         }

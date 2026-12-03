@@ -100,7 +100,21 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   5. ✅ Get in and out: two seats, with positions relative to the car while inside.
   6. ✅ Shared interactions: doors, trunk, items and meters, all through the host.
   7. ✅ Disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
-  8. Test on a real drive, with two phones in a moving car.
+  8. 🟡 Test on a real drive, with two phones in a moving car. The game is ready for it; the drive itself is still to do (see the hand tests).
+- **Built so far (milestone 8):**
+  - `LinkStats` measures how the other phone's reports arrive: how many a second, the longest gap and how many come late over the
+    last five seconds, and for the whole session the total, the late ones, the longest gap, losses and the battery.
+  - The delay the other phone's car and person are drawn behind is no longer fixed at a tenth of a second. It rises fast to ride
+    out the worst recent gap (up to 0.4 s) and falls back slowly (0.04 s every second), so a poor hotspot gets a steady picture
+    and a good wifi stays close. Time without any report counts as a gap, and coming back after a loss starts the figures afresh.
+  - **CONNECTION** on the TOGETHER screen (while hosting or joined, while trying again, and on the first screen after a game)
+    shows those figures, the round trip time, and the session summary, to read after a drive with no cable.
+  - `Fault` makes a connection bad on purpose: `-together-bad <lost 0 to 1>,<delay ms>,<more ms at random>` on a Linux copy loses
+    and delays what that phone sends, some of it out of order.
+  - Tests: `Tests/LinkTests.cs` (the figures, the delay rising and falling, a 30-second bad connection drawn steadily) and a
+    script run of the drive with 15% lost and 40 to 120 ms late on both copies: the car was shown at the right speed to within 2%,
+    never off by more than 7%, and the delay rose to 0.27 s.
+  - Not known until a real drive: how a hotspot in a moving car compares with this, and the battery and heat of two phones running.
 - **Built so far (milestones 1 and 2):**
   - Mirror v96.11.6 is copied into `Assets/Mirror` without its examples and tests (about 5 MB), with the KCP transport only.
     It isn't a Unity package, and copying it means nothing is fetched at build time. A host runs Mirror's host mode, so its
@@ -191,6 +205,12 @@ Suggestion: do 1 and 2 together.
 
 ## Hand tests to try
 New checks only; the earlier ones are done and are tracked in the test-list artifact.
+- [ ] **The real drive** (milestone 8). Two phones in one car, one the host on the other's hotspot (and then the other way round, or
+      a third phone's hotspot). Drive for 20 minutes or more over mixed roads, with the passenger phone on foot and in the seat, and
+      in and out of mobile signal if you can. Then on both phones open **TOGETHER > CONNECTION** (it is on the first screen after
+      a game too) and write down: updates a second (about 20 is right), the longest gap, the late share, the delay it ended on,
+      times the other phone was lost, and the battery change. Also say whether the car ever looked jerky, jumped, or ran ahead
+      or behind, and whether anything you did on one phone didn't happen on the other.
 - [ ] Playing together, on two real phones: **TOGETHER > HOST A GAME** on one shows a join code and address, and **JOIN A GAME**
       on the other lists the game within a few seconds. Tapping it says "Joined the game" and the button reads "TOGETHER 2 PLAYERS".
 - [ ] The same with one phone's hotspot (the other phone on it, and the host being the hotspot phone, then the other way round).

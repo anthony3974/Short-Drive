@@ -83,6 +83,10 @@ Everything else in the world is shared too, and the host's phone decides it: ite
 one, only one of you gets it), the trunk's contents, the house's doors, the till drawers, the pump and the toilet. The food, water
 and toilet meters are one set for both of you. What is in your hands is your own.
 
+**TOGETHER > CONNECTION** shows how the connection is doing: updates a second, the longest gap, how late the other phone's
+reports run and how far behind it draws things to keep them smooth (a poor hotspot makes this grow, up to 0.4 seconds), and a
+summary of the session with the battery. It can still be read on the first screen after a game ends.
+
 If the other phone's connection drops, it says so and keeps trying to get back in for 30 seconds, staying where it was (in its
 seat, if it was in one); the host carries on, and sees the other player again when they're back. After that it plays on alone, and
 **GO BACK TO THE GAME** on the TOGETHER screen tries again. If the host's game ends, the other phone gets the car as its own.
@@ -157,6 +161,7 @@ scene, so put values you want to keep in `CarController.cs`.
 | `Scripts/Player/Walker.cs` | Walking, aiming at things that open, and getting in and out |
 | `Scripts/Net/Together.cs` | Playing together: host, search, join, leave. Lives across scene reloads, made when first asked for |
 | `Scripts/Net/TogetherNetwork.cs`, `TogetherDiscovery.cs` | Mirror's network manager and LAN discovery, set up for two phones, and the messages they send |
+| `Scripts/Net/LinkStats.cs`, `Fault.cs` | How the other phone's reports arrive, and the delay to draw them at; a bad connection made on purpose for tests |
 | `Scripts/Net/Shared.cs` | Taking things, the trunk, eating, the pump, doors and tills: asked of the host, done by the host |
 | `Scripts/Net/Companion.cs`, `Timeline.cs`, `PersonBody.cs` | Keeps the other player and the car in step: what each phone sends, the smooth playback of what's heard, and the other player's body |
 | `Scripts/Net/TogetherScript.cs` | Parts a phone plays by itself (walk, get in, drive) for the two-copy test |
@@ -182,7 +187,7 @@ Mirror can only be one host or one client in a program, so two phones talking ca
 joining, finding by broadcast, joining a different world, a different version, a full game, and either side leaving. Then two
 copies walk about and each checks where the other is, one drives the car with the other riding beside, measuring how
 steadily the car is shown, both reach for one item and share the trunk, meters and a door, and a phone loses its connection and
-gets back in. With the editor closed:
+gets back in, and the drive is run again over a connection that loses and delays what it sends. With the editor closed:
 
 ```bash
 Tools/test-together.sh                 # builds Builds/Linux/ShortDrive.x86_64 first

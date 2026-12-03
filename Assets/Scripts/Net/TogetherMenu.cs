@@ -41,6 +41,8 @@ namespace ShortDrive
         float addressesAt = -100f;
         TogetherState lastState;
         int lastPlayers;
+        // The page of figures about how the connection is doing, instead of the usual one.
+        bool showLink;
         bool touchControls;
 
         Together Net => Together.Exists ? Together.Instance : null;
@@ -60,6 +62,7 @@ namespace ShortDrive
         {
             if (Open) return;
             Open = true;
+            showLink = false;
             Cursor.lockState = CursorLockMode.None;
             if (Keyboard.current != null) Keyboard.current.onTextInput += OnText;
         }
@@ -192,6 +195,11 @@ namespace ShortDrive
             Add(new Rect(panel.xMax - pad - h * 0.26f, panel.y + pad, h * 0.26f, row), "CLOSE", h / 34, Kind.Button, Hide);
             float y = panel.y + pad + row * 1.5f;
 
+            if (showLink && Net != null)
+            {
+                PageLink(x, y, inner, h);
+                return;
+            }
             switch (State)
             {
                 case TogetherState.Off:
@@ -213,14 +221,30 @@ namespace ShortDrive
                     Add(new Rect(x, y + row, inner, row), "Trying to get back in to " + Net.HostAddress + " ...", h / 32, Kind.Label, null, TextAnchor.MiddleLeft);
                     Add(new Rect(x, y + row * 2f, inner, row), "You stay where you are. If it works you carry on from here.", h / 36, Kind.Dim, null, TextAnchor.MiddleLeft);
                     Add(new Rect(x, panel.yMax - pad - row, h * 0.4f, row), "STOP TRYING", h / 30, Kind.Button, Net.Leave);
+                    LinkButton(x + h * 0.45f, panel.yMax - pad - row, h * 0.45f, h);
                     break;
                 case TogetherState.Joined:
                     Add(new Rect(x, y, inner, row), "You are in the game.", h / 28, Kind.Label, null, TextAnchor.MiddleLeft);
                     Add(new Rect(x, y + row, inner, row), "It is the other phone's world, built the same here.", h / 36, Kind.Dim, null, TextAnchor.MiddleLeft);
                     Add(new Rect(x, panel.yMax - pad - row, h * 0.4f, row), "LEAVE", h / 30, Kind.Button, Net.Leave);
+                    LinkButton(x + h * 0.45f, panel.yMax - pad - row, h * 0.45f, h);
                     break;
             }
         }
+
+        // How the connection is doing, and a summary of the session, to read after a drive.
+        void PageLink(float x, float y, float inner, float h)
+        {
+            float pad = h * 0.025f, row = h * 0.075f;
+            var lines = Net.Link.Lines(Time.realtimeSinceStartupAsDouble, State == TogetherState.Joined || State == TogetherState.Reconnecting);
+            Add(new Rect(x, y - row * 0.6f, inner, row), "CONNECTION", h / 30, Kind.Heading, null, TextAnchor.MiddleLeft);
+            for (int i = 0; i < lines.Count; i++)
+                Add(new Rect(x, y + row * (0.5f + i * 0.8f), inner, row), lines[i], h / 34, Kind.Label, null, TextAnchor.MiddleLeft);
+            Add(new Rect(x, panel.yMax - pad - row, h * 0.4f, row), "BACK", h / 30, Kind.Button, () => showLink = false);
+        }
+
+        void LinkButton(float x, float y, float width, float h) =>
+            Add(new Rect(x, y, width, h * 0.075f), "CONNECTION", h / 34, Kind.Button, () => showLink = true);
 
         void PageStart(float x, float y, float inner, float h)
         {
@@ -240,8 +264,10 @@ namespace ShortDrive
                     h / 32, Kind.Button, () => Net_().Rejoin());
             Add(new Rect(x, y + height + pad * 0.5f, width, row), "Another phone joins you", h / 36, Kind.Dim);
             Add(new Rect(x + width + pad, y + height + pad * 0.5f, width, row), "Find a game, or type its code", h / 36, Kind.Dim);
-            Add(new Rect(x, panel.yMax - pad - row, inner, row),
+            Add(new Rect(x, panel.yMax - pad - row, inner * 0.62f, row),
                 "Both phones need the same wifi, or one phone's hotspot.", h / 36, Kind.Dim, null, TextAnchor.MiddleLeft);
+            // After a game, what the connection was like.
+            if (Net != null && Net.Link.HasSession) LinkButton(x + inner * 0.65f, panel.yMax - pad - row, inner * 0.35f, h);
         }
 
         void PageHosting(float x, float y, float inner, float h)
@@ -264,6 +290,7 @@ namespace ShortDrive
                     "This phone won't say its address. The other phone can still find the game by searching.",
                     h / 36, Kind.Dim, null, TextAnchor.UpperLeft);
             Add(new Rect(x, panel.yMax - pad - row, h * 0.5f, row), "STOP HOSTING", h / 30, Kind.Button, Net.Leave);
+            LinkButton(x + h * 0.55f, panel.yMax - pad - row, h * 0.45f, h);
         }
 
         void PageSearching(float x, float y, float inner, float h)

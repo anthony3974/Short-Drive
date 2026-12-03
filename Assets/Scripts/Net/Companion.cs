@@ -82,6 +82,7 @@ namespace ShortDrive
         void OnPlayer(PlayerMessage m)
         {
             HeardPlayers++;
+            if (Together.Exists) Together.Instance.Link.Heard(Now);
             PeerSeat = (Seat)m.seat;
             heardAt = Now;
             var motion = new Motion
@@ -169,6 +170,14 @@ namespace ShortDrive
                 lastReconnects = reconnects;
                 Peer.Clear();
                 CarLine.Clear();
+                if (Together.Exists) Together.Instance.Link.Resume();
+            }
+            // How well the reports are getting through says how far behind to draw them.
+            if (Together.Exists)
+            {
+                var link = Together.Instance.Link;
+                link.Update(Now, Time.unscaledDeltaTime);
+                Peer.delay = CarLine.delay = link.Delay;
             }
             if (role == Role.Host && !Linked) Forget();
             Send(role);
@@ -199,6 +208,7 @@ namespace ShortDrive
         // Nothing is known about the other player any more.
         void Forget()
         {
+            if (Together.Exists) Together.Instance.Link.Resume();
             Peer.Clear();
             CarLine.Clear();
             PeerHere = false;
@@ -225,12 +235,40 @@ namespace ShortDrive
             {
                 var to = RemoteConnection();
                 if (to == null) return;
-                to.Send(Mine(), Channels.Unreliable);
-                to.Send(CarNow(), Channels.Unreliable);
+                var player = Mine();
+                var carState = CarNow();
+                Out(() => to.Send(player, Channels.Unreliable));
+                Out(() => to.Send(carState, Channels.Unreliable));
             }
-            else if (NetworkClient.isConnected) NetworkClient.Send(Mine(), Channels.Unreliable);
+            else if (NetworkClient.isConnected)
+            {
+                var player = Mine();
+                Out(() =>
+                {
+                    if (NetworkClient.isConnected) NetworkClient.Send(player, Channels.Unreliable);
+                });
+            }
             else return;
             Sent++;
+        }
+
+        // Sends, unless a test has made the connection bad on purpose: then some is lost and the rest held back a while.
+        void Out(Action send)
+        {
+            var bad = Together.Exists ? Together.Instance.Bad : null;
+            if (bad == null)
+            {
+                send();
+                return;
+            }
+            var hold = bad.Hold();
+            if (hold != null) StartCoroutine(Later(hold.Value, send));
+        }
+
+        System.Collections.IEnumerator Later(float seconds, Action send)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            if (NetworkServer.active || NetworkClient.isConnected) send();
         }
 
         public PlayerMessage Mine()

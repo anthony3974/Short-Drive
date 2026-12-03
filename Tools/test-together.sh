@@ -253,6 +253,22 @@ above "the car was measured while it drove" "$(field client shownWindows)" 40
 below "the car is shown at the speed it goes, on average" "$(field client shownAvgError)" 0.1
 below "and never in jumps" "$(field client shownWorstError)" 0.5
 
+echo "One drives and the other rides, over a bad connection (15% lost, 40 to 120 ms late)"
+start host -together-host -together-seed 31 -together-script lead -together-bad 0.15,40,80 -together-seconds 75
+sleep 7
+start client -together-join 127.0.0.1 -together-script ride -together-bad 0.15,40,80 -together-seconds 65
+finish
+check "the other got in beside" "$(field host boarded)" yes
+above "host reached speed" "$(field host topSpeedKmh)" 40
+check "the other's car is only shown" "$(field client carRemote)" True
+check "still in the game" "$(field client state)" Joined
+check "the other got out" "$(field client out)" yes
+near "both see the car in the same place" "$(field client car)" "$(field host car)" 1.5
+above "the car was measured while it drove" "$(field client shownWindows)" 40
+below "the car is shown at the speed it goes, on average" "$(field client shownAvgError)" 0.15
+below "and never in big jumps" "$(field client shownWorstError)" 0.8
+echo "  info  $(grep '^link=' "$OUT/client.report")"
+
 echo "Two players share an item, the trunk, the meters and a door"
 start host -together-host -together-seed 31 -together-script share -together-seconds 70
 sleep 7
