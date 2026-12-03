@@ -1,7 +1,7 @@
 """Builds Short Drive's stick figure in Blender and exports Assets/Player/Models/StickFigure.fbx.
 
-A skinned, rigged person made of capsules and spheres (one mesh, one material, about 1,300 triangles), with these
-animation clips baked into the FBX: Idle, Walk, Run, Wave, Sit, Drive.
+A skinned, rigged person made of capsules and spheres (one mesh, one material, about 2,200 triangles), with these
+animation clips baked into the FBX: Idle, Walk, Run, Wave, Sit, SitDrive.
 
 Run headless:
     blender -b --factory-startup -P Assets/Player/Models/build_stickman.py
@@ -11,13 +11,16 @@ Optional preview renders (a contact sheet of poses):
 Conventions (the same as the car's):
 - 1 unit = 1 metre. The feet stand on Z = 0 and the head's centre is 1.63 m up, level with the first-person eye
   (PersonBody.HeadHeight is 1.62).
-- Blender +Y = the way the figure faces -> Unity +Z.
-- Blender +X = the figure's right      -> Unity +X.
+- Blender -Y = the way the figure faces (Blender's own "front") -> Unity +Z. The FBX export's axis options don't change
+  how Unity reads it, so the figure is simply built facing -Y.
+- Blender -X = the figure's right      -> Unity +X.
+(The code below is written for a figure facing +Y with its left at -X, which is easier to read, and `flip` turns every
+point and pose half a turn about the vertical axis on its way into Blender.)
 - Walk and Run are in place (no root motion): move the object, and play the clip by speed.
 - Bones: Root > Hips > (Spine > (Head, UpperArm.L > LowerArm.L, UpperArm.R > LowerArm.R), Thigh.L > Shin.L > Foot.L,
-  Thigh.R > Shin.R > Foot.R). Hips carries the up-and-down bob. Sit and Drive lower the Hips to seat height
+  Thigh.R > Shin.R > Foot.R). Hips carries the up-and-down bob. Sit and SitDrive lower the Hips to seat height
   (0.50 m), so put the object where the seat's surface is and the figure rests on it.
-- Every clip loops cleanly (the last frame is the first), except the one-frame poses Sit and Drive.
+- Every clip loops cleanly (the last frame is the first). Sit and SitDrive are the same pose on both of their frames.
 """
 import argparse
 import math
@@ -53,6 +56,11 @@ HAND_Z = 0.85
 THIGH_LEN = HIP_Z - KNEE_Z
 SHIN_LEN = KNEE_Z - ANKLE_Z
 
+def flip(v):
+    """A point or direction in the readable frame (facing +Y) as Blender stores it (facing -Y)."""
+    return Vector((-v[0], -v[1], v[2]))
+
+
 MATERIAL = ("StickFigure", (0.035, 0.035, 0.04, 1.0), 0.0, 0.75)
 
 
@@ -82,13 +90,13 @@ class Parts:
         return self.weights.setdefault(bone, len(self.weights))
 
     def sphere(self, bone, centre, radius, segments=10, rings=7, scale=(1, 1, 1)):
-        m = Matrix.Translation(Vector(centre)) @ Matrix.Diagonal((*scale, 1.0))
+        m = Matrix.Translation(flip(centre)) @ Matrix.Diagonal((*scale, 1.0))
         ret = bmesh.ops.create_uvsphere(self.bm, u_segments=segments, v_segments=rings, radius=radius, matrix=m)
         self._tag(bone, ret["verts"])
 
     def capsule(self, bone, a, b, radius, sides=8):
         """A tube from a to b with a ball at each end, so a bent joint stays round."""
-        a, b = Vector(a), Vector(b)
+        a, b = flip(a), flip(b)
         axis = b - a
         m = (Matrix.Translation((a + b) / 2) @ axis.to_track_quat('Z', 'Y').to_matrix().to_4x4())
         ret = bmesh.ops.create_cone(self.bm, cap_ends=False, segments=sides, radius1=radius, radius2=radius,
@@ -173,8 +181,8 @@ def build_rig(mesh_obj):
     bpy.ops.object.mode_set(mode='EDIT')
     for name, parent, head, tail in BONES:
         bone = data.edit_bones.new(name)
-        bone.head = head
-        bone.tail = tail
+        bone.head = flip(head)
+        bone.tail = flip(tail)
         if parent:
             bone.parent = data.edit_bones[parent]
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -203,12 +211,12 @@ class Poser:
             pb.location = (0, 0, 0)
 
     def rot(self, bone, x=0.0, y=0.0, z=0.0):
-        d = Euler((math.radians(x), math.radians(y), math.radians(z)), 'XYZ').to_matrix()
+        d = Euler((math.radians(-x), math.radians(-y), math.radians(z)), 'XYZ').to_matrix()
         r = self.rest[bone]
         self.rig.pose.bones[bone].rotation_quaternion = (r.inverted() @ d @ r).to_quaternion()
 
     def move(self, bone, x=0.0, y=0.0, z=0.0):
-        self.rig.pose.bones[bone].location = self.rest[bone].inverted() @ Vector((x, y, z))
+        self.rig.pose.bones[bone].location = self.rest[bone].inverted() @ flip((x, y, z))
 
     def key(self, frame):
         for pb in self.rig.pose.bones:
@@ -319,15 +327,16 @@ def animate(rig):
         poser.key(1 + f)
 
     # Sit: on a seat with the hands in the lap.
-    make_action(rig, "Sit", 1)
+    make_action(rig, "Sit", 2)
     poser.reset()
     sit_legs(poser)
     arm(poser, "L", 14, 78, out=6.0)
     arm(poser, "R", 14, 78, out=6.0)
     poser.key(1)
+    poser.key(2)
 
     # Drive: seated, with both hands up on the wheel.
-    make_action(rig, "Drive", 1)
+    make_action(rig, "SitDrive", 2)
     poser.reset()
     sit_legs(poser)
     poser.rot("Spine", x=-4)
@@ -337,9 +346,12 @@ def animate(rig):
     poser.rot("LowerArm.L", x=46, y=6)
     poser.rot("LowerArm.R", x=46, y=-6)
     poser.key(1)
+    poser.key(2)
 
-    poser.reset()
+    # Leave the rig standing in Idle's first frame, since that is the pose the FBX is written in.
     rig.animation_data.action = bpy.data.actions["Idle"]
+    bpy.context.scene.frame_set(1)
+    bpy.context.view_layer.update()
 
 
 def sit_legs(poser):
@@ -364,7 +376,7 @@ def export_fbx(path):
         object_types={'ARMATURE', 'MESH'},
         apply_unit_scale=True,
         apply_scale_options='FBX_SCALE_ALL',
-        axis_forward='Z',
+        axis_forward='-Z',
         axis_up='Y',
         bake_space_transform=False,
         mesh_smooth_type='FACE',
@@ -425,14 +437,14 @@ def render_previews(out_dir, rig):
         a = math.radians(azimuth_deg)
         cam.location = Vector((x_centre + d * math.sin(a), -d * math.cos(a), z + 0.3))
         cam.rotation_euler = (Vector((x_centre, 0, z)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
-        cam.data.ortho_scale = ortho * 3.2
+        cam.data.ortho_scale = ortho
         scene.render.filepath = os.path.join(out_dir, name)
         bpy.ops.render.render(write_still=True)
         print("Rendered", name)
 
     # A row of figures is not possible with one armature, so render the poses one at a time, side-on.
     poses = [("Idle", 1), ("Walk", 1), ("Walk", 7), ("Walk", 13), ("Run", 1), ("Run", 5), ("Run", 9),
-             ("Wave", 9), ("Sit", 1), ("Drive", 1)]
+             ("Wave", 9), ("Sit", 1), ("SitDrive", 1)]
     for action, frame in poses:
         rig.animation_data.action = bpy.data.actions[action]
         scene.frame_set(frame)
@@ -442,7 +454,7 @@ def render_previews(out_dir, rig):
         rig.animation_data.action = bpy.data.actions[action]
         scene.frame_set(frame)
         bpy.context.view_layer.update()
-        shot(f"pose_{action}_{frame:02d}_front.png", 0, 0, ortho=1.9, z=0.85)
+        shot(f"pose_{action}_{frame:02d}_front.png", 0, 180, ortho=1.9, z=0.85)
 
 
 # ---------------------------------------------------------------- main
