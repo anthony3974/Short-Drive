@@ -58,6 +58,7 @@ namespace ShortDrive
         float nextSend;
         double heardAt;
         bool arrived;
+        int lastReconnects;
         float carFuel, carOdometer;
         bool carParked;
 
@@ -102,6 +103,22 @@ namespace ShortDrive
             carFuel = m.fuel;
             carOdometer = m.odometer;
             carParked = m.parked;
+            // What the host owns: the meters, what's in the trunk, the tills and the doors of the house.
+            walker.Needs.Set(m.food, m.water, m.toilet);
+            var stored = world.car.GetComponent<CarParts>().Stored;
+            stored.Clear();
+            if (m.stored != null) foreach (var kind in m.stored) stored.Add((ItemKind)kind);
+            Register.Replace(m.drawers);
+            var doors = world.Home != null ? world.Home.Doors : null;
+            for (int i = 0; doors != null && i < doors.Count; i++)
+            {
+                bool shut = (m.doors >> i & 1) == 0;
+                if (doors[i].IsOpen == shut)
+                {
+                    if (shut) doors[i].Close();
+                    else doors[i].Open();
+                }
+            }
             // Whatever is open there is open here.
             var all = world.car.GetComponent<CarParts>().All;
             for (int i = 0; i < all.Length; i++)
@@ -144,6 +161,15 @@ namespace ShortDrive
             last = role;
             if (role == Role.Alone) return;
 
+            Shared.Expire();
+            // Back after losing the host: what was heard before is out of date.
+            int reconnects = Together.Exists ? Together.Instance.Reconnects : 0;
+            if (reconnects != lastReconnects)
+            {
+                lastReconnects = reconnects;
+                Peer.Clear();
+                CarLine.Clear();
+            }
             if (role == Role.Host && !Linked) Forget();
             Send(role);
             if (role == Role.Guest)
@@ -183,7 +209,7 @@ namespace ShortDrive
         // Someone is on the other end (a test that's playing the other phone by hand counts).
         bool Linked => Together.Pretend != null || Role != Role.Host || RemoteConnection() != null;
 
-        static NetworkConnectionToClient RemoteConnection()
+        internal static NetworkConnectionToClient RemoteConnection()
         {
             if (!NetworkServer.active) return null;
             foreach (var connection in NetworkServer.connections.Values)
@@ -232,15 +258,26 @@ namespace ShortDrive
         public CarMessage CarNow()
         {
             var at = car.transform.position;
-            var parts = car.GetComponent<CarParts>().All;
+            var carParts = car.GetComponent<CarParts>();
+            var parts = carParts.All;
             ushort open = 0;
             for (int i = 0; i < parts.Length; i++)
                 if (parts[i].IsOpen) open |= (ushort)(1 << i);
+            byte doors = 0;
+            var house = world.Home != null ? world.Home.Doors : null;
+            for (int i = 0; house != null && i < house.Count; i++)
+                if (house[i].IsOpen) doors |= (byte)(1 << i);
+            var stored = new byte[carParts.Stored.Count];
+            for (int i = 0; i < stored.Length; i++) stored[i] = (byte)carParts.Stored[i];
+            var drawers = new long[Register.Out.Count];
+            Register.Out.CopyTo(drawers);
             return new CarMessage
             {
                 sent = Now, x = world.OriginX + at.x, z = world.OriginZ + at.z, y = at.y,
                 rotation = car.transform.rotation, velocity = car.Velocity, steer = car.SteerAngle,
                 throttle = car.PedalForSound, fuel = car.Fuel, odometer = car.Odometer, parked = car.Parked, open = open,
+                food = walker.Needs.Food, water = walker.Needs.Water, toilet = walker.Needs.Toilet,
+                doors = doors, drawers = drawers, stored = stored,
             };
         }
 

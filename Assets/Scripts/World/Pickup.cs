@@ -24,6 +24,46 @@ namespace ShortDrive
 
         public static void ForgetTaken() => Taken.Clear();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Taken.Clear();
+
+        public static bool IsTaken(long building, int spot) => Taken.Contains((building, spot));
+
+        /// <summary>Takes an item out of the world for good, wherever it's loaded, and tells the other phone if there is one.</summary>
+        public static void Take(long building, int spot)
+        {
+            Remove(building, spot);
+            Shared.Tell(new TakenMessage { buildings = new[] { building }, spots = new[] { spot } });
+        }
+
+        static void Remove(long building, int spot)
+        {
+            Taken.Add((building, spot));
+            foreach (var thing in new List<Usable>(Usable.All))
+                if (thing is Pickup pickup && pickup.key == (building, spot)) Destroy(pickup.gameObject);
+        }
+
+        /// <summary>Everything taken so far, for a phone that has just joined.</summary>
+        public static TakenMessage AllTaken()
+        {
+            var message = new TakenMessage { all = true, buildings = new long[Taken.Count], spots = new int[Taken.Count] };
+            int i = 0;
+            foreach (var (building, spot) in Taken)
+            {
+                message.buildings[i] = building;
+                message.spots[i++] = spot;
+            }
+            return message;
+        }
+
+        /// <summary>The host says what has been taken: all of it, replacing what this phone thought, or the newest.</summary>
+        public static void Heard(TakenMessage message)
+        {
+            if (message.all) Taken.Clear();
+            for (int i = 0; message.buildings != null && i < message.buildings.Length; i++)
+                Remove(message.buildings[i], message.spots[i]);
+        }
+
         /// <summary>Puts an item with its base at a place in a parent's space, unless it was taken already.</summary>
         public static Pickup Make(Transform parent, Vector3 at, ItemKind kind, long building, int spot,
             TileBuilder.Materials m)
@@ -104,9 +144,7 @@ namespace ShortDrive
         protected override void Use()
         {
             var walker = carrier != null ? carrier : FindFirstObjectByType<Walker>();
-            if (walker == null || !walker.TakeInHand(kind)) return;
-            Taken.Add(key);
-            Destroy(gameObject);
+            if (walker != null) Shared.Take(walker, this);
         }
     }
 }

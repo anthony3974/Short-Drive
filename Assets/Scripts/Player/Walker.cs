@@ -135,13 +135,17 @@ namespace ShortDrive
                 return;
             }
             var kind = Held.Value;
-            if (!Needs.Consume(kind))
+            // The meters are shared, and the host's.
+            Shared.Do(this, Act.Eat, 0, 0, (byte)kind, answer =>
             {
-                Notices.Say(kind == ItemKind.Food ? "You're not hungry" : "You're not thirsty");
-                return;
-            }
-            Held = null;
-            Notices.Say(kind == ItemKind.Food ? "Ate the food" : "Drank the water");
+                if (!answer.ok)
+                {
+                    Notices.Say(kind == ItemKind.Food ? "You're not hungry" : "You're not thirsty");
+                    return;
+                }
+                Held = null;
+                Notices.Say(kind == ItemKind.Food ? "Ate the food" : "Drank the water");
+            });
         }
 
         /// <summary>
@@ -161,30 +165,51 @@ namespace ShortDrive
         public void Stow(Openable aimed)
         {
             if (StowPrompt(aimed) == null) return;
+            // The trunk is the host's. It does it, and says what happened.
             if (Held != null)
             {
+                var kind = Held.Value;
                 if (parts.Stored.Count >= parts.trunkCapacity)
                 {
                     Notices.Say("The trunk is full");
                     return;
                 }
-                parts.Stored.Add(Held.Value);
-                Notices.Say($"Put the {Held.Value.Name()} in the trunk");
-                Held = null;
+                Shared.Do(this, Act.PutInTrunk, 0, 0, (byte)kind, answer =>
+                {
+                    if (!answer.ok)
+                    {
+                        Notices.Say("The trunk is full");
+                        return;
+                    }
+                    Notices.Say($"Put the {kind.Name()} in the trunk");
+                    Held = null;
+                });
             }
             else
-            {
-                Held = parts.Stored[^1];
-                parts.Stored.RemoveAt(parts.Stored.Count - 1);
-                Notices.Say($"Took the {Held.Value.Name()} out of the trunk");
-            }
+                Shared.Do(this, Act.TakeFromTrunk, 0, 0, 0, answer =>
+                {
+                    if (!answer.ok) return;
+                    Held = (ItemKind)answer.kind;
+                    Notices.Say($"Took the {Held.Value.Name()} out of the trunk");
+                });
         }
 
         /// <summary>Does what the use button does when aimed at this: opens or shuts it.</summary>
         public void Use(Openable aimed)
         {
             if (aimed is CarPart part) Operate(part, !part.IsOpen);
+            else if (aimed is HouseDoor door && IndexOfDoor(door) is int which and >= 0)
+                Shared.Do(this, Act.Door, which, 0, 0, _ => { });
             else aimed.Toggle();
+        }
+
+        // Which of the house's doors this is, or -1.
+        int IndexOfDoor(HouseDoor door)
+        {
+            var doors = world.Home != null ? world.Home.Doors : null;
+            for (int i = 0; doors != null && i < doors.Count; i++)
+                if (doors[i] == door) return i;
+            return -1;
         }
 
         /// <summary>
@@ -380,7 +405,8 @@ namespace ShortDrive
             // The meters move with the car, wherever the player is.
             float odometer = car.Odometer;
             // A car that's jumped (the host's, when this phone joins) hasn't been driven that far in a frame.
-            if (lastOdometer >= 0f && odometer - lastOdometer < 50f) Needs.Drive(odometer - lastOdometer);
+            // On the other phone the meters are the host's, and arrive with the car.
+            if (lastOdometer >= 0f && odometer - lastOdometer < 50f && !Together.IsGuest) Needs.Drive(odometer - lastOdometer);
             lastOdometer = odometer;
             Remind();
             if (Seat == Seat.Passenger && !overridden && input != null)

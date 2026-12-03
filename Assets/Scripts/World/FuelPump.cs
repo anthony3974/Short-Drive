@@ -22,8 +22,11 @@ namespace ShortDrive
                 Notices.Say("Park the car closer to the pump");
                 return;
             }
-            float added = car.Refuel(car.tankLitres);
-            Notices.Say(added < 0.5f ? "The tank is already full" : $"Filled the tank with {added:0} L");
+            var walker = FindFirstObjectByType<Walker>();
+            if (walker == null) return;
+            // The tank is the host's.
+            Shared.Do(walker, Act.Refuel, 0, 0, 0, answer =>
+                Notices.Say(answer.amount < 0.5f ? "The tank is already full" : $"Filled the tank with {answer.amount:0} L"));
         }
     }
 }

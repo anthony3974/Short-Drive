@@ -54,6 +54,14 @@ namespace ShortDrive
             return true;
         }
 
+        /// <summary>Takes the meters from the host, whose they are.</summary>
+        public void Set(float food, float water, float toilet)
+        {
+            Food = Mathf.Clamp01(food);
+            Water = Mathf.Clamp01(water);
+            Toilet = Mathf.Clamp01(toilet);
+        }
+
         public void Fill()
         {
             Food = Water = 1f;

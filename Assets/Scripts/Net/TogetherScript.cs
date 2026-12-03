@@ -34,6 +34,8 @@ namespace ShortDrive
                 case "stroll": yield return Stroll(together, host); break;
                 case "lead": yield return Lead(together); break;
                 case "ride": yield return Ride(together); break;
+                case "share": yield return Share(together, host); break;
+                case "blip": yield return Blip(together, host); break;
             }
         }
 
@@ -85,6 +87,102 @@ namespace ShortDrive
             yield return Wait(2f);
             walker.SetWalkingInput(Vector2.zero, false);
             yield return Wait(4f);
+        }
+
+        // Both reach for the same item at once and only one gets it; it goes in the trunk; the host's meters run low and the
+        // other eats what came out of the trunk; and the other opens the house's front door.
+        static IEnumerator Share(Together together, bool host)
+        {
+            yield return Until(() => C.PeerHere && (host || C.Arrivals > 0), 40f);
+            together.Notes["met"] = ok ? "yes" : "no";
+            yield return Wait(2f);
+            var walker = C.walker;
+            var parts = C.car.GetComponent<CarParts>();
+
+            // The first thing on the first shelf of the house. If the other phone got there first it's already gone from here.
+            const int spot = 0;
+            Pickup item = null;
+            foreach (var thing in Usable.All)
+                if (thing is Pickup p && p.key == (0L, spot)) item = p;
+            together.Notes["haveItem"] = item != null ? "yes" : "no";
+            if (item != null) walker.Use(item);
+            yield return Wait(3f);
+            together.Notes["held"] = walker.Held == null ? "None" : walker.Held.Value.ToString();
+            together.Notes["taken"] = Pickup.IsTaken(0, spot) ? "yes" : "no";
+
+            // Whoever has it puts it in the trunk.
+            if (walker.Held != null)
+            {
+                walker.Operate(parts.trunk, true);
+                yield return Until(() => parts.trunk.IsOpen, 10f);
+                walker.Stow(parts.trunk);
+            }
+            yield return Until(() => parts.Stored.Count == 1, 15f);
+            together.Notes["stored"] = parts.Stored.Count.ToString();
+            yield return Wait(1f);
+
+            // A long way driven, on the host's phone: both are hungry and thirsty.
+            if (host) walker.Needs.Drive(25000f);
+            yield return Until(() => walker.Needs.Food < 0.3f, 10f);
+            together.Notes["foodLow"] = walker.Needs.Food.ToString("0.00");
+            yield return Wait(1f);
+
+            if (!host)
+            {
+                walker.Stow(parts.trunk);
+                yield return Until(() => walker.Held != null, 10f);
+                together.Notes["tookOut"] = ok ? "yes" : "no";
+                walker.Consume();
+            }
+            yield return Until(() => walker.Needs.Food > 0.3f || walker.Needs.Water > 0.3f, 15f);
+            yield return Wait(1.5f);
+            together.Notes["foodEnd"] = walker.Needs.Food.ToString("0.00");
+            together.Notes["waterEnd"] = walker.Needs.Water.ToString("0.00");
+            together.Notes["trunkEnd"] = parts.Stored.Count.ToString();
+
+            var door = C.world.Home.frontDoor;
+            if (!host) walker.Use(door);
+            yield return Until(() => door.IsOpen, 10f);
+            together.Notes["frontDoor"] = ok ? "yes" : "no";
+            yield return Wait(2f);
+        }
+
+        // The other phone's connection drops, and it gets back in, and both see each other where they are.
+        static IEnumerator Blip(Together together, bool host)
+        {
+            yield return Until(() => C.PeerHere && (host || C.Arrivals > 0), 40f);
+            together.Notes["met"] = ok ? "yes" : "no";
+            yield return Wait(2f);
+            var walker = C.walker;
+            if (host)
+            {
+                walker.Face(walker.Yaw + 30f);
+                walker.SetWalkingInput(Vector2.up, false);
+                bool lost = false;
+                float until = Time.realtimeSinceStartup + 3f;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    lost |= !C.PeerHere;
+                    yield return null;
+                }
+                walker.SetWalkingInput(Vector2.zero, false);
+                until = Time.realtimeSinceStartup + 14f;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    lost |= !C.PeerHere;
+                    yield return null;
+                }
+                together.Notes["peerWentAway"] = lost ? "yes" : "no";
+                together.Notes["peerBack"] = C.PeerHere ? "yes" : "no";
+                yield break;
+            }
+            together.DropForTest();
+            yield return Until(() => together.State == TogetherState.Reconnecting, 5f);
+            together.Notes["lost"] = ok ? "yes" : "no";
+            yield return Until(() => together.State == TogetherState.Joined, 25f);
+            together.Notes["back"] = ok ? "yes" : "no";
+            together.Notes["reconnects"] = together.Reconnects.ToString();
+            yield return Wait(8f);
         }
 
         // To the nearer front door, opened, and in range of getting in.

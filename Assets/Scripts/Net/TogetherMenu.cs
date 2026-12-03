@@ -147,6 +147,9 @@ namespace ShortDrive
                 if (state == TogetherState.Hosting && players > lastPlayers) Notices.Say("The other phone joined");
                 if (state == TogetherState.Hosting && players < lastPlayers) Notices.Say("The other phone left");
                 if (state == TogetherState.Joined && lastState == TogetherState.Joining) Notices.Say("Joined the game");
+                if (state == TogetherState.Joined && lastState == TogetherState.Reconnecting) Notices.Say("Back in the game");
+                if (state == TogetherState.Reconnecting && lastState != TogetherState.Reconnecting)
+                    Notices.Say("Lost the other phone. Trying to get back in...");
                 if (state == TogetherState.Failed && lastState != TogetherState.Failed) Notices.Say(Net.Message);
             }
             lastState = state;
@@ -205,6 +208,12 @@ namespace ShortDrive
                     Add(new Rect(x, y, inner, row), "Joining " + Net.HostAddress + "...", h / 28, Kind.Label, null, TextAnchor.MiddleLeft);
                     Add(new Rect(x, panel.yMax - pad - row, h * 0.4f, row), "CANCEL", h / 30, Kind.Button, Net.Leave);
                     break;
+                case TogetherState.Reconnecting:
+                    Add(new Rect(x, y, inner, row), "Lost the other phone.", h / 28, Kind.Warn, null, TextAnchor.MiddleLeft);
+                    Add(new Rect(x, y + row, inner, row), "Trying to get back in to " + Net.HostAddress + " ...", h / 32, Kind.Label, null, TextAnchor.MiddleLeft);
+                    Add(new Rect(x, y + row * 2f, inner, row), "You stay where you are. If it works you carry on from here.", h / 36, Kind.Dim, null, TextAnchor.MiddleLeft);
+                    Add(new Rect(x, panel.yMax - pad - row, h * 0.4f, row), "STOP TRYING", h / 30, Kind.Button, Net.Leave);
+                    break;
                 case TogetherState.Joined:
                     Add(new Rect(x, y, inner, row), "You are in the game.", h / 28, Kind.Label, null, TextAnchor.MiddleLeft);
                     Add(new Rect(x, y + row, inner, row), "It is the other phone's world, built the same here.", h / 36, Kind.Dim, null, TextAnchor.MiddleLeft);
@@ -226,6 +235,9 @@ namespace ShortDrive
                 typed = "";
                 Net_().Search();
             });
+            if (Net != null && Net.LastHost != null)
+                Add(new Rect(x, y + height + pad * 0.5f + row * 1.3f, inner, row), "GO BACK TO THE GAME AT " + Net.LastHost,
+                    h / 32, Kind.Button, () => Net_().Rejoin());
             Add(new Rect(x, y + height + pad * 0.5f, width, row), "Another phone joins you", h / 36, Kind.Dim);
             Add(new Rect(x + width + pad, y + height + pad * 0.5f, width, row), "Find a game, or type its code", h / 36, Kind.Dim);
             Add(new Rect(x, panel.yMax - pad - row, inner, row),
@@ -331,6 +343,7 @@ namespace ShortDrive
                     TogetherState.Hosting => Net.Players > 0 ? "TOGETHER  2 PLAYERS" : "HOSTING...",
                     TogetherState.Joined => "TOGETHER  2 PLAYERS",
                     TogetherState.Joining => "JOINING...",
+                    TogetherState.Reconnecting => "RECONNECTING...",
                     _ => touchControls ? "TOGETHER" : "TOGETHER  (T)",
                 };
                 Ui.Button(openButton, text, h / 42, false);

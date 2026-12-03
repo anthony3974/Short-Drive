@@ -90,6 +90,13 @@ except Exception:
         echo "  FAIL  $1: '$2' and '$3' are $far m apart, more than $4"; FAILED=1
     fi
 }
+close() { # close DESCRIPTION NUMBER NUMBER TOLERANCE
+    if python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1]) - float(sys.argv[2])) <= float(sys.argv[3]) else 1)" "$2" "$3" "$4" 2>/dev/null; then
+        echo "  ok    $1 ($2 and $3)"
+    else
+        echo "  FAIL  $1: '$2' and '$3' differ by more than $4"; FAILED=1
+    fi
+}
 below() { # below DESCRIPTION NUMBER LIMIT
     if python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) < float(sys.argv[2]) else 1)" "$2" "$3" 2>/dev/null; then
         echo "  ok    $1 ($2)"
@@ -176,8 +183,18 @@ start host -together-host -together-seconds 14
 sleep 7
 start client -together-join 127.0.0.1 -together-seconds 24
 finish
-check "client sees it is on its own" "$(field client state)" Failed
+check "client has lost the game and is trying to get back" "$(field client state)" Reconnecting
 contains "and says so" "$(field client message)" "Lost"
+
+echo "The host stays away, and the other gives up and plays on alone"
+start host -together-host -together-seconds 12
+sleep 7
+start client -together-join 127.0.0.1 -together-reconnect 5 -together-seconds 24
+finish
+check "client gave up" "$(field client state)" Failed
+contains "and says so" "$(field client message)" "get back"
+check "the car is its own again" "$(field client carRemote)" False
+check "playing alone" "$(field client role)" Alone
 
 echo "The other phone leaves"
 start host -together-host -together-seconds 26
@@ -235,6 +252,62 @@ check "nothing stayed open at speed" "$(field client doorOpenAtSpeed)" no
 above "the car was measured while it drove" "$(field client shownWindows)" 40
 below "the car is shown at the speed it goes, on average" "$(field client shownAvgError)" 0.1
 below "and never in jumps" "$(field client shownWorstError)" 0.5
+
+echo "Two players share an item, the trunk, the meters and a door"
+start host -together-host -together-seed 31 -together-script share -together-seconds 70
+sleep 7
+start client -together-join 127.0.0.1 -together-script share -together-seconds 58
+finish
+check "the host met the other" "$(field host met)" yes
+check "the item was there to reach for" "$(field host haveItem)" yes
+held="$(field host held)/$(field client held)"
+if [[ "$held" == "None/None" || ( "$(field host held)" != None && "$(field client held)" != None ) ]]; then
+    echo "  FAIL  exactly one got the item: host '$(field host held)', other '$(field client held)'"; FAILED=1
+else echo "  ok    exactly one got the item ($held)"; fi
+check "it is gone from the host's shelf" "$(field host taken)" yes
+check "and from the other's" "$(field client taken)" yes
+check "it went in the trunk, as the host sees it" "$(field host stored)" 1
+check "and as the other sees it" "$(field client stored)" 1
+below "the host's meters ran low" "$(field host foodLow)" 0.3
+close "the other sees the same food meter" "$(field client foodLow)" "$(field host foodLow)" 0.05
+check "the other took it out of the trunk" "$(field client tookOut)" yes
+close "the host's food meter rose or not as the other's does" "$(field client foodEnd)" "$(field host foodEnd)" 0.05
+close "and the water meter" "$(field client waterEnd)" "$(field host waterEnd)" 0.05
+above "something was eaten" "$(python3 -c "import sys; print(float(sys.argv[1]) + float(sys.argv[2]))" "$(field host foodEnd)" "$(field host waterEnd)")" 0.3
+check "the trunk is empty for the host" "$(field host trunkEnd)" 0
+check "and for the other" "$(field client trunkEnd)" 0
+check "the other opened the front door; the host sees it" "$(field host frontDoor)" yes
+check "and the other sees it" "$(field client frontDoor)" yes
+
+echo "The other phone loses the connection and gets back in"
+start host -together-host -together-seed 31 -together-script blip -together-seconds 40
+sleep 7
+start client -together-join 127.0.0.1 -together-script blip -together-seconds 31
+finish
+check "the other noticed it was lost" "$(field client lost)" yes
+check "and got back in" "$(field client back)" yes
+check "once" "$(field client reconnects)" 1
+check "it is in the game at the end" "$(field client state)" Joined
+check "the host saw the other go away" "$(field host peerWentAway)" yes
+check "and the host sees them again" "$(field host peerBack)" yes
+check "and the other sees the host" "$(field client peerHere)" True
+near "the host sees where the other is" "$(field host peer)" "$(field client me)" 0.7
+near "the other sees where the host is" "$(field client peer)" "$(field host me)" 0.7
+
+echo "A phone that dropped without saying so is replaced when it comes back"
+start host -together-host -together-seconds 40
+sleep 7
+start first -together-join 127.0.0.1 -together-seconds 30
+sleep 5
+victim="${PIDS[-1]}"
+kill -9 "$victim" 2>/dev/null
+wait "$victim" 2>/dev/null
+unset 'PIDS[-1]'
+sleep 3.5
+start second -together-join 127.0.0.1 -together-seconds 20
+finish
+check "the second is in the game" "$(field second state)" Joined
+check "the host is still hosting" "$(field host state)" Hosting
 
 if [[ -n "$SHOTS" ]]; then
     start idle -together-idle -together-seconds 8 -together-menu $(shot start-screen)

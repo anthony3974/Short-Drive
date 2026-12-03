@@ -93,8 +93,8 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   3. ✅ See each other: both people on foot, in sync.
   4. ✅ The car: the client sees the car move smoothly (interpolation tuned until it doesn't jitter at driving speed).
   5. ✅ Get in and out: two seats, with positions relative to the car while inside.
-  6. Shared interactions: doors, trunk, items and meters, all through the host.
-  7. Disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
+  6. ✅ Shared interactions: doors, trunk, items and meters, all through the host.
+  7. ✅ Disconnect and reconnect: the host keeps driving if the client drops, and the client can rejoin from the same screen.
   8. Test on a real drive, with two phones in a moving car.
 - **Built so far (milestones 1 and 2):**
   - Mirror v96.11.6 is copied into `Assets/Mirror` without its examples and tests (about 5 MB), with the KCP transport only.
@@ -129,7 +129,26 @@ share one virtual car in The Short Drive. It stays soothing, with no competing a
   - If the host goes, the car is the other phone's own again, and a passenger moves to the wheel.
   - Tests: `Tests/SharedTests.cs` plays one side and is told what the other would say; `Tools/test-together.sh` has two copies walk
     about, and one drive with the other riding, checking positions, seats and how steadily the car is shown.
-  - Not shared yet (milestone 6): house doors, items, what is in the trunk, the till drawers and the meters.
+- **Built so far (milestones 6 and 7):**
+  - `Shared` turns each thing a player does to the world into a request. Alone, or on the host, it is decided at once; on the other
+    phone it goes to the host (`AskMessage`), which decides and answers (`AnswerMessage`), and the phone does its own part (puts the
+    item in its hands, says "Took the water"). One request at a time, so answers can't cross; no answer in three seconds and it gives up.
+    The acts are: take an item, put in or take out of the trunk, eat or drink, the toilet, the pump, a door of the house, a till.
+  - Two players reaching for one item: the host takes whichever asks first, and the other is told "Someone took that first".
+  - What the host owns is sent back to the other phone with the car's report, so a lost one mends itself: the three meters, the
+    house's five doors (one bit each), which tills are open (by building number) and the trunk's contents. The other phone's own
+    driving no longer moves its meters. Taken items are sent whole when a phone joins, and one at a time after that.
+  - Tills now stay as they were left, also when the shop is built again. Items taken stay gone, as before.
+  - `Together` has a `Reconnecting` state. Losing the host (the game ends, the wifi drops, six seconds without a word) keeps the phone as
+    a guest where it is, in its seat if it was in one, and tries again every two and a half seconds for 30. When it gets back,
+    what was heard before is thrown away and the car and the other player are drawn from fresh reports. After 30 seconds it plays on
+    alone (a passenger takes the wheel), and **GO BACK TO THE GAME AT <address>** on the TOGETHER screen tries again.
+  - On the host, a phone that went quiet for 2.5 seconds is taken to have dropped, and a phone connecting is taken to be it
+    coming back, so it takes its place. A third phone is still turned away while the other is talking.
+  - Tests: `Tests/SharedWorldTests.cs`; the script covers the item race, the trunk, the meters, a door, a connection dropped and
+    regained, a phone killed without a word and replaced, and giving up.
+  - Open: houses and shops other than the first are single rooms with no doors, so the doors that are shared are the first house's
+    five. The drawer of a till and taken items are the only state kept for roadside buildings.
 - **Open questions:**
   - Whether the meters stay one shared set (the current plan) or become one per player.
   - Whether the client may sit in the driver's seat while the host is out (easy to allow; the car only moves when the host drives).
@@ -172,6 +191,13 @@ New checks only; the earlier ones are done and are tracked in the test-list arti
 - [ ] The same with one phone's hotspot (the other phone on it, and the host being the hotspot phone, then the other way round).
 - [ ] If the list stays empty on some network, typing the host's join code (such as `42`) and pressing JOIN works.
 - [ ] Stopping the game on one phone gives the other "Lost the other phone", and it can carry on alone or join again.
+- [ ] Both reach for the same item at once: only one of you gets it, and the other sees "Someone took that first". It's gone on both phones.
+- [ ] Put something in the trunk from one phone and take it out from the other. The trunk and the food, water and toilet meters
+      are the same on both phones, and eating on one fills the meter on both. The fuel gauge is the same too, and the pump fills the host's car.
+- [ ] Open the house's doors from each phone: both phones see them swing. Open a till at a gas station or shop from each phone.
+- [ ] Turn wifi off on the other phone for a few seconds, in the open and then in the car's seat: "Lost the other phone. Trying to get back in..."
+      shows, the host drives on, and when the wifi is back the other phone is in the game again where it was, with the car and the host drawn right.
+- [ ] Leave the other phone's wifi off for more than 30 seconds: it plays on alone, then **GO BACK TO THE GAME** gets it back in.
 - [ ] Two phones together, both on foot: each sees the other as a blue figure that walks and turns with them, with no stepping.
       The phone that joins starts beside the host, wherever the host is.
 - [ ] The host gets in and drives. The other phone sees the car move smoothly, with its wheels turning, and the steering wheel

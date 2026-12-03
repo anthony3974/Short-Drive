@@ -83,7 +83,7 @@ namespace ShortDrive
                 Signboard(root, m, depth, doorAt, height);
                 // The back wall's shelves stop short of the restroom in the corner.
                 Shelves(root, random, m, width, depth, index, width / 2f - Thick - 2.5f);
-                Counter(root, m, depth);
+                Counter(root, m, depth, index);
                 Furnish(root, random, m, kind, width, depth, doorAt, index);
                 Exterior(root, random, m, width, depth, doorAt);
                 RoofThings(root, random, m, width, depth, height);
@@ -93,7 +93,7 @@ namespace ShortDrive
             if (shop)
             {
                 Shelves(root, random, m, width, depth, index, width / 2f - Thick - 0.4f);
-                Counter(root, m, depth);
+                Counter(root, m, depth, index);
                 Signboard(root, m, depth, doorAt, height);
             }
 
@@ -141,7 +141,7 @@ namespace ShortDrive
         }
 
         // A counter by the door side with a cash register on it, a card reader beside that, and panels down the front.
-        static void Counter(Transform root, TileBuilder.Materials m, float depth)
+        static void Counter(Transform root, TileBuilder.Materials m, float depth, long index)
         {
             float xf = -depth / 2f + 1.2f, xb = -depth / 2f + 2.0f, top = 1.04f;
             Cube(root, "Counter", xf, xb, 0f, 1f, -1.5f, 1.5f, m.wood, true);
@@ -203,7 +203,7 @@ namespace ShortDrive
             Cube(root, "Card reader screen", xf + 0.37f, xf + 0.48f, top + 0.04f, top + 0.046f, 0.4f, 0.5f, m.cactus, false);
 
             Register.Make(root, new Vector3((rx0 - 0.32f + rx1) / 2f, top + 0.275f, c),
-                new Vector3(rx1 - rx0 + 0.32f, 0.55f, half * 2f), drawer);
+                new Vector3(rx1 - rx0 + 0.32f, 0.55f, half * 2f), drawer, index);
         }
 
         // A low trim along the foot of the walls indoors, left out across the doorway.

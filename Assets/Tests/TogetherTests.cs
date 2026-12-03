@@ -303,6 +303,10 @@ namespace ShortDrive.Tests
             while (together.State != TogetherState.Failed && Time.realtimeSinceStartup < until) yield return null;
             yield return null;
             Assert.That(menu.Words(), Does.Contain("127.0.0.1").And.Contain("HOST A GAME"));
+            // The game it couldn't reach is one to go back to.
+            Assert.That(menu.Words(), Does.Contain("GO BACK TO THE GAME AT 127.0.0.1"));
+            Assert.That(menu.Click("GO BACK TO THE GAME AT 127.0.0.1"), Is.True);
+            Assert.That(together.State, Is.EqualTo(TogetherState.Joining));
         }
     }
 }

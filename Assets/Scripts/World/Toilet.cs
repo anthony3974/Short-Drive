@@ -24,7 +24,7 @@ namespace ShortDrive
         {
             var walker = FindFirstObjectByType<Walker>();
             if (walker == null) return;
-            Notices.Say(walker.Needs.GoToToilet() ? "That's better" : "You don't need to go");
+            Shared.Do(walker, Act.Toilet, 0, 0, 0, answer => Notices.Say(answer.ok ? "That's better" : "You don't need to go"));
         }
     }
 }

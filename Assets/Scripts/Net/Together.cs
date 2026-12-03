@@ -23,6 +23,11 @@ namespace ShortDrive
         Joining,
         /// <summary>In the host's world.</summary>
         Joined,
+        /// <summary>
+        /// Was in the host's world and lost it, and is trying to get back. The player stays where they were, in their seat if
+        /// they were in one, until it works or it's time to give up.
+        /// </summary>
+        Reconnecting,
         /// <summary>Something went wrong; <see cref="Together.Message"/> says what.</summary>
         Failed,
     }
@@ -39,6 +44,11 @@ namespace ShortDrive
         public const ushort Port = 7777;
         public const int MostPlayers = 2;
         const float GameFade = 8f;
+        /// <summary>A phone that says nothing for this long has dropped, and a newcomer takes its place.</summary>
+        public const float QuietAfter = 2.5f;
+        // Seconds without any word before the connection is given up (the default is ten, which is long in a moving car).
+        const int ConnectionTimeout = 6000;
+        const float RetryEvery = 2.5f;
 
         /// <summary>A world seed to build instead of the one in WorldSettings, set when joining and read as the scene loads.</summary>
         public static int? PendingSeed;
@@ -47,7 +57,8 @@ namespace ShortDrive
 
         public static bool Exists => instance != null;
         /// <summary>This phone has joined someone else's game.</summary>
-        public static bool IsGuest => Pretend is Role role ? role == Role.Guest : instance != null && instance.State == TogetherState.Joined;
+        public static bool IsGuest => Pretend is Role role ? role == Role.Guest : instance != null &&
+            (instance.State == TogetherState.Joined || instance.State == TogetherState.Reconnecting);
         /// <summary>This phone is running a game.</summary>
         public static bool IsHost => Pretend is Role role ? role == Role.Host : instance != null && instance.State == TogetherState.Hosting;
         /// <summary>Only a test sets this: act as one side of a game without a network, and be told about the other by hand.</summary>
@@ -105,6 +116,14 @@ namespace ShortDrive
         public float joinWait = 8f;
         /// <summary>The version of the game this phone speaks. Only a test changes it.</summary>
         public int protocol = Protocol;
+        /// <summary>How long to keep trying to get back into a game, in seconds.</summary>
+        public float reconnectFor = 30f;
+        /// <summary>How many times this phone has got back into a game after losing it.</summary>
+        public int Reconnects { get; private set; }
+        /// <summary>Who this phone last joined, to go back to.</summary>
+        public IPAddress LastHost { get; private set; }
+        ushort lastPort = Port;
+        float reconnectUntil, nextTry;
         /// <summary>The most other phones connected at once while hosting.</summary>
         public int PeakPlayers { get; private set; }
         /// <summary>Things a scripted run wants to put in its report.</summary>
@@ -127,11 +146,13 @@ namespace ShortDrive
             instance = this;
             var kcp = gameObject.AddComponent<KcpTransport>();
             kcp.Port = Port;
+            kcp.Timeout = ConnectionTimeout;
             net = gameObject.AddComponent<TogetherNetwork>();
             net.owner = this;
             net.transport = kcp;
             net.autoCreatePlayer = false;
-            net.maxConnections = MostPlayers;
+            // One more than the phones, so a phone coming back can be seen arriving while its old connection is still there.
+            net.maxConnections = MostPlayers + 1;
             net.networkAddress = "127.0.0.1";
 
             advertiser = Child("Advertiser", kcp);
@@ -160,6 +181,7 @@ namespace ShortDrive
         public void Host()
         {
             Leave();
+            LastHost = null;
             try
             {
                 net.StartHost();
@@ -202,6 +224,8 @@ namespace ShortDrive
         public void Join(IPAddress address, ushort port = Port)
         {
             Leave();
+            LastHost = address;
+            lastPort = port;
             HostAddress = address.ToString();
             ((KcpTransport)net.transport).Port = port;
             net.networkAddress = HostAddress;
@@ -220,6 +244,8 @@ namespace ShortDrive
         /// <summary>Leaves the game (or stops hosting, or stops looking) and plays alone again.</summary>
         public void Leave()
         {
+            // First, so what the network says as it stops isn't taken for losing the game.
+            State = TogetherState.Off;
             finder.StopDiscovery();
             advertiser.StopDiscovery();
             if (NetworkServer.active && NetworkClient.isConnected) net.StopHost();
@@ -230,6 +256,12 @@ namespace ShortDrive
             HostAddress = null;
             State = TogetherState.Off;
             Message = null;
+        }
+
+        /// <summary>Goes back into the last game this phone joined.</summary>
+        public void Rejoin()
+        {
+            if (LastHost != null) Join(LastHost, lastPort);
         }
 
         void Fail(string message)
@@ -265,6 +297,7 @@ namespace ShortDrive
                 Fail("The other phone has a different version of the game.");
                 return;
             }
+            if (State == TogetherState.Reconnecting) Reconnects++;
             State = TogetherState.Joined;
             Message = null;
             HostSeed = message.seed;
@@ -278,7 +311,27 @@ namespace ShortDrive
         internal void OnClientDisconnected()
         {
             if (State == TogetherState.Joining) Fail("Couldn't connect to " + HostAddress + ".");
-            else if (State == TogetherState.Joined) Fail("Lost the other phone.");
+            else if (State == TogetherState.Joined) LoseGame();
+        }
+
+        // The game has gone, or the connection has. Stay where we were, and try to get back.
+        void LoseGame()
+        {
+            if (LastHost == null)
+            {
+                Fail("Lost the other phone.");
+                return;
+            }
+            State = TogetherState.Reconnecting;
+            Message = "Lost the other phone. Trying to get back in...";
+            reconnectUntil = Time.unscaledTime + reconnectFor;
+            nextTry = Time.unscaledTime + 1f;
+        }
+
+        /// <summary>Only a test uses this: the network goes away, as when the wifi drops.</summary>
+        public void DropForTest()
+        {
+            if (NetworkClient.active) NetworkClient.Disconnect();
         }
 
         internal void OnClientError(string reason)
@@ -307,15 +360,38 @@ namespace ShortDrive
                     }
                     break;
                 case TogetherState.Joined:
-                    if (!NetworkClient.isConnected) Fail("Lost the other phone.");
+                    if (!NetworkClient.isConnected) LoseGame();
+                    break;
+                case TogetherState.Reconnecting:
+                    if (Time.unscaledTime > reconnectUntil)
+                    {
+                        Leave();
+                        Fail("Couldn't get back into the game.");
+                    }
+                    else if (Time.unscaledTime >= nextTry)
+                    {
+                        nextTry = Time.unscaledTime + RetryEvery;
+                        TryAgain();
+                    }
                     break;
             }
+        }
+
+        // One more go at reaching the host. A try still under way is left to finish.
+        void TryAgain()
+        {
+            if (NetworkClient.active && NetworkClient.isConnecting) return;
+            if (NetworkClient.active) net.StopClient();
+            ((KcpTransport)net.transport).Port = lastPort;
+            net.networkAddress = LastHost.ToString();
+            try { net.StartClient(); }
+            catch (Exception e) { Debug.LogWarning("Together: couldn't try again: " + e.Message); }
         }
 
         // ------------------------------------------------------------------ runs from a shell, for Tools/test-together.sh
 
         // Command line:  -together-host | -together-search | -together-join <address, or "find"> | -together-idle
-        //                -together-seed <n>  -together-protocol <n>  -together-menu  -together-seconds <n>
+        //                -together-seed <n>  -together-protocol <n>  -together-reconnect <seconds to keep trying>  -together-menu  -together-seconds <n>
         //                -together-report <file>  -together-shot <file.png>
         // The phone does its part, writes down what it sees (and takes a picture) when the time is up, and quits.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -337,6 +413,7 @@ namespace ShortDrive
 
             var together = Instance;
             if (int.TryParse(Value("-together-protocol"), out int version)) together.protocol = version;
+            if (float.TryParse(Value("-together-reconnect"), out float reconnect)) together.reconnectFor = reconnect;
             if (script != null) together.StartCoroutine(TogetherScript.Run(together, script, host));
             together.StartCoroutine(together.Scripted(host, search, join, Flag("-together-menu"), Value("-together-report"),
                 Value("-together-shot"), float.TryParse(Value("-together-seconds"), out float seconds) ? seconds : 15f));

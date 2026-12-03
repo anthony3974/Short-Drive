@@ -139,7 +139,8 @@ namespace ShortDrive.Tests
             {
                 sent = 99.0, x = 4e6, z = -3e6, y = 1.5f, rotation = Quaternion.Euler(1f, 120f, 2f),
                 velocity = new Vector3(0f, 0f, 30f), steer = 12f, throttle = -1f, fuel = 31.5f, odometer = 8123.5f,
-                parked = true, open = 0b100101,
+                parked = true, open = 0b100101, food = 0.6f, water = 0.4f, toilet = 0.2f, doors = 0b10101,
+                drawers = new long[] { 12345678901L, -5L }, stored = new byte[] { 0, 1, 1 },
             };
             using var writer = NetworkWriterPool.Get();
             writer.Write(player);
@@ -152,9 +153,30 @@ namespace ShortDrive.Tests
             Assert.That(p.x, Is.EqualTo(player.x));
             Assert.That(p.z, Is.EqualTo(player.z));
             Assert.That(p, Is.EqualTo(player));
-            Assert.That(c, Is.EqualTo(car));
+            Assert.That(c.x, Is.EqualTo(car.x));
+            Assert.That(c.rotation, Is.EqualTo(car.rotation));
+            Assert.That(c.velocity, Is.EqualTo(car.velocity));
+            Assert.That((c.steer, c.throttle, c.fuel, c.odometer, c.parked, c.open),
+                Is.EqualTo((car.steer, car.throttle, car.fuel, car.odometer, car.parked, car.open)));
+            Assert.That((c.food, c.water, c.toilet, c.doors), Is.EqualTo((car.food, car.water, car.toilet, car.doors)));
+            Assert.That(c.drawers, Is.EqualTo(car.drawers));
+            Assert.That(c.stored, Is.EqualTo(car.stored));
             Assert.That(part.part, Is.EqualTo(5));
             Assert.That(part.open, Is.True);
+
+            using var more = NetworkWriterPool.Get();
+            more.Write(new AskMessage { id = 7, act = (byte)Act.TakeItem, a = 123456789012L, b = 4, kind = 1 });
+            more.Write(new AnswerMessage { id = 7, act = 3, ok = true, kind = 1, amount = 12.5f });
+            more.Write(new TakenMessage { all = true, buildings = new long[] { 0, 5, -3 }, spots = new[] { 1, 2, 3 } });
+            using var back = NetworkReaderPool.Get(more.ToArraySegment());
+            var ask = back.Read<AskMessage>();
+            var answer = back.Read<AnswerMessage>();
+            var taken = back.Read<TakenMessage>();
+            Assert.That((ask.id, ask.act, ask.a, ask.b, ask.kind), Is.EqualTo((7, (byte)Act.TakeItem, 123456789012L, 4, (byte)1)));
+            Assert.That((answer.id, answer.ok, answer.kind, answer.amount), Is.EqualTo((7, true, (byte)1, 12.5f)));
+            Assert.That(taken.all);
+            Assert.That(taken.buildings, Is.EqualTo(new long[] { 0, 5, -3 }));
+            Assert.That(taken.spots, Is.EqualTo(new[] { 1, 2, 3 }));
         }
 
         // ------------------------------------------------------------------ in the scene
@@ -215,7 +237,7 @@ namespace ShortDrive.Tests
         CarMessage CarAt(double x, double z, float speed = 0f, ushort open = 0, bool parked = true) => new()
         {
             x = x, z = z, y = car.transform.position.y, rotation = Quaternion.identity, velocity = new Vector3(0f, 0f, speed),
-            fuel = 30f, odometer = 500f, parked = parked, open = open,
+            fuel = 30f, odometer = 500f, parked = parked, open = open, food = 1f, water = 1f,
         };
 
         PlayerMessage Standing(double x, double z, float yaw = 0f, Vector3 velocity = default) => new()
@@ -300,6 +322,7 @@ namespace ShortDrive.Tests
                     message.steer = 10f;
                     message.throttle = 1f;
                     message.odometer = 500f + 25f * t;
+                    message.food = message.water = 1f;
                     Companion.Heard(message);
                     next += 0.05;
                 }
